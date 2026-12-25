@@ -35,7 +35,6 @@ import androidx.compose.material.icons.automirrored.sharp.ArrowBack
 import androidx.compose.material.icons.automirrored.sharp.Notes
 import androidx.compose.material.icons.sharp.Close
 import androidx.compose.material.icons.sharp.ContentCopy
-import androidx.compose.material.icons.sharp.Edit
 import androidx.compose.material.icons.sharp.Image
 import androidx.compose.material.icons.sharp.IosShare
 import androidx.compose.material.icons.sharp.KeyboardArrowUp
@@ -212,15 +211,15 @@ fun DocumentScreen(
         }
         BottomBar {
             QuietButton(
-                stringResource(R.string.document_text_button), { showText = !showText }, Modifier.weight(0.8f),
-                icon = Icons.AutoMirrored.Sharp.Notes, selected = showText, enabled = page != null,
+                stringResource(R.string.document_text_button), { showText = !showText },
+                selected = showText, enabled = page != null,
             )
             QuietButton(
-                stringResource(R.string.document_edit), { page?.let { onEditPage(it.id) } }, Modifier.weight(0.8f),
-                icon = Icons.Sharp.Edit, enabled = page != null,
+                stringResource(R.string.document_edit), { page?.let { onEditPage(it.id) } },
+                enabled = page != null,
             )
             ShareButton(
-                Modifier.weight(1.6f), working = state.export == Export.WORKING, enabled = page != null,
+                Modifier.weight(1f), working = state.export == Export.WORKING, enabled = page != null,
                 onShare = viewModel::sharePdf, onMore = { panel = Panel.SHARE },
             )
         }

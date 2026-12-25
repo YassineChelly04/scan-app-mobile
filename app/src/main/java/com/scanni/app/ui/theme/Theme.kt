@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -170,7 +171,8 @@ fun CameraTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun Themed(scheme: ColorScheme, dark: Boolean, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalDarkTheme provides dark) {
+    // Screens draw their own background instead of a Surface, which would set the text colour.
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalContentColor provides scheme.onBackground) {
         MaterialTheme(scheme, ScanniShapes, ScanniTypography, content)
     }
 }

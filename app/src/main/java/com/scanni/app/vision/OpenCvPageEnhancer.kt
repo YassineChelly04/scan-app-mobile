@@ -189,7 +189,7 @@ class OpenCvPageEnhancer : PageProcessor {
 
     // --- Filters (input/output RGBA) ---
 
-    private fun applyFilter(src: Mat, filter: ScanFilter): Mat = when (filter) {
+    internal fun applyFilter(src: Mat, filter: ScanFilter): Mat = when (filter) {
         ScanFilter.ORIGINAL -> src
         ScanFilter.AUTO -> magicColor(src)
         ScanFilter.GRAYSCALE -> grayscale(src)
@@ -215,7 +215,7 @@ class OpenCvPageEnhancer : PageProcessor {
     private fun grayscale(src: Mat): Mat {
         val gray = Mat()
         Imgproc.cvtColor(src, gray, Imgproc.COLOR_RGBA2GRAY)
-        val light = lighting(gray)
+        val light = lighting(src, gray)
         Core.divide(gray, light, gray, 240.0)
         light.release()
         stretch(gray, black = 14.0, white = 238.0)
@@ -229,7 +229,7 @@ class OpenCvPageEnhancer : PageProcessor {
     private fun blackAndWhite(src: Mat): Mat {
         val gray = Mat()
         Imgproc.cvtColor(src, gray, Imgproc.COLOR_RGBA2GRAY)
-        val light = lighting(gray)
+        val light = lighting(src, gray)
         Core.divide(gray, light, gray, 245.0)
         light.release()
 
@@ -301,16 +301,10 @@ class OpenCvPageEnhancer : PageProcessor {
     private fun evenLight(rgb: Mat, target: Double): Mat {
         val gray = Mat()
         Imgproc.cvtColor(rgb, gray, Imgproc.COLOR_RGB2GRAY)
-        val light = lighting(gray)
-
-        // Average colour of the bright, paper-like pixels.
-        val limit = Mat()
-        light.convertTo(limit, -1, 0.9, 0.0)
-        val paper = Mat()
-        Core.compare(gray, limit, paper, Core.CMP_GE)
-        val tone = Core.mean(rgb, paper).`val`
+        val light = lighting(rgb, gray)
+        val tone = paperTone(rgb, gray, light)
         val neutral = (tone[0] + tone[1] + tone[2]) / 3
-        listOf(gray, limit, paper).forEach { it.release() }
+        gray.release()
 
         val channels = ArrayList<Mat>(3)
         Core.split(rgb, channels)
@@ -327,8 +321,24 @@ class OpenCvPageEnhancer : PageProcessor {
         }
     }
 
-    /** Brightness of the bare paper everywhere on the page, same size as [gray]. */
-    private fun lighting(gray: Mat): Mat {
+    /** Average colour of the bright, paper-like pixels. */
+    private fun paperTone(color: Mat, gray: Mat, light: Mat): DoubleArray {
+        val limit = Mat()
+        light.convertTo(limit, -1, 0.9, 0.0)
+        val paper = Mat()
+        Core.compare(gray, limit, paper, Core.CMP_GE)
+        val tone = Core.mean(color, paper).`val`
+        limit.release()
+        paper.release()
+        return tone
+    }
+
+    /**
+     * Brightness of the bare paper everywhere on the page, same size as [gray].
+     * A strongly coloured cover is not badly lit paper: its light is taken as even,
+     * or its dark parts would be bleached in patches.
+     */
+    private fun lighting(color: Mat, gray: Mat): Mat {
         val small = Mat()
         val scale = min(1.0, LIGHT_SIZE / max(gray.cols(), gray.rows()))
         Imgproc.resize(gray, small, Size(), scale, scale, Imgproc.INTER_AREA)
@@ -349,6 +359,18 @@ class OpenCvPageEnhancer : PageProcessor {
 
         Imgproc.GaussianBlur(closed, closed, Size(k, k), 0.0)
         Core.max(closed, Scalar(24.0), closed)
+        val smallColor = Mat()
+        val smallGray = Mat()
+        Imgproc.resize(color, smallColor, closed.size(), 0.0, 0.0, Imgproc.INTER_AREA)
+        Imgproc.resize(gray, smallGray, closed.size(), 0.0, 0.0, Imgproc.INTER_AREA)
+        val tone = paperTone(smallColor, smallGray, closed)
+        smallColor.release()
+        smallGray.release()
+        val high = maxOf(tone[0], tone[1], tone[2])
+        val saturation = if (high > 1) 1 - minOf(tone[0], tone[1], tone[2]) / high else 0.0
+        val cover = ((saturation - TINTED) / (COLOURED - TINTED)).coerceIn(0.0, 1.0)
+        if (cover > 0) closed.convertTo(closed, -1, 1 - cover, cover * EVEN_LIGHT)
+
         val full = Mat()
         Imgproc.resize(closed, full, gray.size(), 0.0, 0.0, Imgproc.INTER_LINEAR)
         closed.release()
@@ -428,5 +450,10 @@ class OpenCvPageEnhancer : PageProcessor {
         const val MAX_DECODE = 4096
 
         const val LIGHT_SIZE = 512.0
+
+        /** Paper colour strength: up to [TINTED] is coloured paper, from [COLOURED] a printed cover. */
+        const val TINTED = 0.5
+        const val COLOURED = 0.65
+        const val EVEN_LIGHT = 225.0
     }
 }

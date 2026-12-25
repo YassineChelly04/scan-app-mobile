@@ -106,12 +106,23 @@ class QuadStabilizerTest {
     }
 
     @Test
-    fun `taking the page away rearms`() {
-        val look = FloatArray(1024) { 200f }
-        hold(page, 800, look)
-        stabilizer.markCaptured(look)
-        hold(null, 600)
-        assertTrue(hold(page, 800, look) is State.Locked)
+    fun `losing sight of a captured page does not take it twice`() {
+        val first = FloatArray(1024) { if (it % 7 == 0) 90f else 220f }
+        val second = FloatArray(1024) { if (it % 5 == 0) 70f else 225f }
+        hold(page, 800, first)
+        stabilizer.markCaptured(first)
+        assertEquals(State.Searching, hold(null, 1000))
+        assertFalse(hold(page, 2000, first) is State.Locked)
+        assertEquals(State.Searching, hold(null, 1000))
+        assertTrue(hold(page, 1200, second) is State.Locked)
+    }
+
+    @Test
+    fun `without a picture to compare, taking the page away rearms`() {
+        hold(page, 800)
+        stabilizer.markCaptured(null)
+        hold(null, 1000)
+        assertTrue(hold(page, 800) is State.Locked)
     }
 
     @Test

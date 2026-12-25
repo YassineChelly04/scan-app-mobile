@@ -10,8 +10,8 @@ import kotlin.math.abs
  * - Smoothing is a One Euro filter: heavy when the page is still (no jitter),
  *   light when it moves (no lag), and independent of the frame rate.
  * - A single wild detection is ignored; a consistent new position is followed.
- * - After a capture the same page is not taken again until it changes, moves out
- *   of view, or the caller resets.
+ * - After a capture the same page is not taken again, even when it leaves the view
+ *   and comes back, until a different page is seen or the caller resets.
  */
 class QuadStabilizer(private val config: Config = Config()) {
 
@@ -129,11 +129,9 @@ class QuadStabilizer(private val config: Config = Config()) {
 
     private fun onMissing(nowMs: Long): State {
         if (smoothed != null && nowMs - lastSeenAt <= config.lostGraceMs) return stateAt(nowMs)
-        if (smoothed != null) {
-            // The page left the view: whatever comes next may be captured.
-            takenPending = false
-            takenLook = null
-        }
+        // A shaky hand or the shutter can hide a page for a moment, so the captured
+        // page is remembered and compared with whatever comes into view next.
+        if (takenLook == null) takenPending = false
         clearTrack()
         return State.Searching
     }

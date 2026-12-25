@@ -25,11 +25,12 @@ object VisionRuntime {
         isAvailable = runCatching { OpenCVLoader.initLocal() }
             .onFailure { Log.e(TAG, "OpenCV failed to load", it) }
             .getOrDefault(false)
-        // More threads mostly spin while waiting for each other on phone processors.
+        // Measured on a Galaxy A22: 8 threads take as long per frame as 1 and use
+        // more than twice the processor time.
         if (isAvailable) Core.setNumThreads(THREADS)
         Log.i(TAG, "OpenCV available: $isAvailable")
     }
 
     private const val TAG = "VisionRuntime"
-    private const val THREADS = 2
+    private const val THREADS = 1
 }
