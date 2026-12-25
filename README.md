@@ -4,10 +4,10 @@
 
 # Scanni
 
-**A beautiful, modern document scanner for Android — Microsoft Lens, reimagined.**
+**Paper to searchable PDF in three taps. No account, no cloud.**
 
 [![Android CI](https://github.com/YassineChelly04/scan-app-mobile/actions/workflows/android-ci.yml/badge.svg)](https://github.com/YassineChelly04/scan-app-mobile/actions/workflows/android-ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/YassineChelly04/scan-app-mobile?label=download&color=2750EC)](https://github.com/YassineChelly04/scan-app-mobile/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/YassineChelly04/scan-app-mobile?label=download&color=0B4A3D)](https://github.com/YassineChelly04/scan-app-mobile/releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/100%25-Kotlin%20%2B%20Compose-7F52FF?logo=kotlin&logoColor=white)
 
@@ -30,40 +30,27 @@ libraries are bundled, so everything works fully offline.
 ## Features
 
 **Capture**
-- Live document edge detection (OpenCV) with a smoothed, animated quad overlay
-- Auto-capture with a steadiness ring around the shutter + haptic confirmation
-- Capture modes: **Document · Whiteboard · Business Card · Photo**, each with
-  tuned detection and a matching default filter
-- Multi-page scanning with a live page stack, torch, tap-to-focus, and
-  gallery import (no storage permission needed — Photo Picker)
+- Finds the page live, also with a finger on it, a folded corner or a shadow
+- Takes the photo by itself when the page is still, sharp and fully in view, and
+  waits for the next page instead of taking the same one twice
+- Page, Whiteboard, Card and Photo modes; volume keys work as a shutter
+- Import from the gallery without any storage permission
 
-**Perfect the page**
-- Intelligent crop: edges auto-detected and corners pre-applied. The manual
-  editor **re-detects the page on demand**, snaps corners magnetically onto the
-  detected edges (with haptic feedback) and shows a magnifier loupe for
-  pixel-accurate placement — draggable corners *and* edges
-- Six filters with live mini-previews: Original, Magic (illumination-flattening
-  color), Grayscale, B&W, Whiteboard, Photo
-- Rotate, reorder (drag thumbnails), add or delete pages — before *and* after
-  saving (every original is kept, edits are always non-destructive)
+**Get the page right**
+- Straightens the page to its real proportions, even when shot at an angle
+- Crop by hand with a magnifier, snapping, Find edges and Undo
+- Filters shown on your own page: Original, Clean, Grayscale, B&W, Whiteboard, Photo
+- Rotate, retake, reorder and delete, before saving. Edit again later: the original
+  photo is always kept
 
-**Text intelligence**
-- On-device OCR in the background: **Latin** scripts via ML Kit v2 and
-  **Arabic** via Tesseract 5 (model bundled — works offline from first launch)
-- Full-text search across every scanned document, with match snippets
-- Copy or share recognized text per document
+**Read and find**
+- Text recognition on the phone: Latin scripts (ML Kit) and Arabic (Tesseract)
+- Search every word of every scan
 
-**Organize & export**
-- Library with folders, full-text + title search, and multi-select
-- **Searchable PDF** export: recognized words are embedded invisibly at their
-  exact positions, so the PDF is selectable and searchable in any viewer
-  (Arabic text layer included via an embedded Noto Sans Arabic subset)
-- Share pages as images, save PDFs anywhere via the system file picker
-
-**Modern Android, throughout**
-- 100% Kotlin + Jetpack Compose, Material 3 with dynamic color & dark theme
-- Edge-to-edge, splash screen API, predictive-back ready, full RTL support
-- Fully localized in **English and Arabic**
+**Organise and send**
+- Coloured folders, selection, delete with Undo
+- Searchable PDF, also for several documents at once; or images, or plain text
+- English and Arabic, right to left throughout; light and dark
 
 ## Build & run
 
@@ -89,7 +76,7 @@ app/src/main/java/com/scanni/app/
 │                PDF layout — fully unit-tested, zero Android dependencies
 ├── domain/      Models, repository contracts, use cases, scan session
 ├── data/        Room DB (FTS4 index), DataStore settings, file store
-├── vision/      OpenCV: live detector, frame analyzer, page enhancer/filters
+├── vision/      Page detection (network + edge refiner), frame analyser, filters
 ├── ocr/         ML Kit (Latin) + Tesseract (Arabic) engines, WorkManager job
 ├── export/      Searchable PDF writer (PdfBox), share/clipboard actions
 ├── di/          Hand-wired AppGraph (no DI framework)
@@ -109,3 +96,10 @@ govern all front-end work.
 
 Scanni has exactly one permission: the camera. Scans, recognized text and the
 search index never leave the device.
+
+## Credits
+
+- Page corner network: [DocCornerNet](docs/research/scanner-engineering.md) (MIT).
+  Its training data includes sets published for research use.
+- Fonts: Kufam and Readex Pro (SIL Open Font License), Noto Sans Arabic.
+- Full licence texts are in the app under Settings, Open-source licences.

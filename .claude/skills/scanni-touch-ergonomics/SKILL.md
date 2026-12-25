@@ -13,15 +13,14 @@ thumb, not the mockup.
 - Minimum interactive size **48x48dp** (`IconButton` provides this; custom
   tappables need explicit `size`/`padding` to reach it).
 - Drag handles get a **larger logical hit area than their visual** — crop
-  corners draw at ~9dp but hit-test at 28dp (`CropGeometry.hitTest` radius).
+  corners draw at 18dp but hit-test at 28dp (`CropGeometry.hitTest` radius).
 - Adjacent targets keep ≥ 8dp gaps so fat thumbs don't misfire.
 
 ## Reach zones
 
 - Primary actions live in the **bottom third**: shutter, mode selector, filter
   row, toolbar, FAB. Top bar is for exit/overflow only.
-- Destructive actions are never directly under the thumb's resting position
-  next to a primary action; they sit a row away or behind a confirm dialog.
+- Destructive actions sit a row away from the primary action and offer Undo.
 
 ## Gestures
 
@@ -39,7 +38,7 @@ thumb, not the mockup.
 
 - Directional icons use `Icons.AutoMirrored.*` (back arrows, file-move).
 - Use `start/end` padding semantics (`padding(start=...)`), never `left/right`.
-- Test every string in `values-ar`: labels must fit pills/chips without clipping
+- Test every string in `values-ar`: labels must fit without clipping
   (keep `maxLines=1` + ellipsis on constrained text).
 
 ## Edge-to-edge

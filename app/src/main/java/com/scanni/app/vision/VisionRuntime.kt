@@ -14,8 +14,13 @@ object VisionRuntime {
     var isAvailable: Boolean = false
         private set
 
+    private var tried = false
+
+    /** Loads once; later calls wait for that load, so call it off the main thread. */
+    @Synchronized
     fun init() {
-        if (isAvailable) return
+        if (tried || isAvailable) return
+        tried = true
         isAvailable = runCatching { OpenCVLoader.initLocal() }
             .onFailure { Log.e(TAG, "OpenCV failed to load", it) }
             .getOrDefault(false)

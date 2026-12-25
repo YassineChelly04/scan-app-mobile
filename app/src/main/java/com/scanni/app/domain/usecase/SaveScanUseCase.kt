@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Turns the pages of a scan session into a persisted document: renders the final
- * page images, moves files out of the session cache, writes database rows and
+ * page images, copies originals out of the session cache, writes database rows and
  * queues background OCR.
  */
 class SaveScanUseCase(
@@ -25,41 +25,43 @@ class SaveScanUseCase(
         title: String,
         folderId: String?,
         pages: List<CapturedPage>,
+        onPage: (Int) -> Unit = {},
     ): String = withContext(Dispatchers.Default) {
         require(pages.isNotEmpty()) { "Cannot save an empty scan" }
         val documentId = UUID.randomUUID().toString()
-        val drafts = pages.mapIndexed { index, page ->
-            val processed = processor.render(
-                originalPath = page.originalPath,
-                quad = page.quad,
-                rotationDeg = page.rotationDeg,
-                filter = page.filter,
-                maxDimension = PageProcessor.FULL_SIZE,
-            )
-            val originalFile = fileStore.persistOriginal(documentId, page.id, page.originalPath)
-            val processedFile = fileStore.writeProcessed(documentId, page.id, processed)
-            val thumbFile = fileStore.writeThumb(documentId, page.id, processed)
-            val draft = PageDraft(
-                id = page.id,
-                position = index,
-                originalPath = originalFile.absolutePath,
-                processedPath = processedFile.absolutePath,
-                thumbPath = thumbFile.absolutePath,
-                widthPx = processed.width,
-                heightPx = processed.height,
-                quad = page.quad,
-                rotationDeg = page.rotationDeg,
-                filter = page.filter,
-            )
-            processed.recycle()
-            draft
-        }
         try {
+            val drafts = pages.mapIndexed { index, page ->
+                onPage(index + 1)
+                val processed = processor.render(
+                    originalPath = page.originalPath,
+                    quad = page.quad,
+                    rotationDeg = page.rotationDeg,
+                    filter = page.filter,
+                    maxDimension = PageProcessor.FULL_SIZE,
+                )
+                val originalFile = fileStore.persistOriginal(documentId, page.id, page.originalPath)
+                val processedFile = fileStore.writeProcessed(documentId, page.id, processed)
+                val thumbFile = fileStore.writeThumb(documentId, page.id, processed)
+                val draft = PageDraft(
+                    id = page.id,
+                    position = index,
+                    originalPath = originalFile.absolutePath,
+                    processedPath = processedFile.absolutePath,
+                    thumbPath = thumbFile.absolutePath,
+                    widthPx = processed.width,
+                    heightPx = processed.height,
+                    quad = page.quad,
+                    rotationDeg = page.rotationDeg,
+                    filter = page.filter,
+                )
+                processed.recycle()
+                draft
+            }
             repository.createDocument(documentId, title, folderId, drafts)
         } catch (t: Throwable) {
-            // The page files were written before the DB row above; if persistence
-            // fails there is no document referencing them, so clean them up rather
-            // than leaking orphaned images into files/documents/.
+            // Rendering, disk or database failure: no document references these
+            // files, so remove them. The captured originals are still in the
+            // session (they are copied, not moved) and the user can retry.
             fileStore.deleteDocumentFiles(documentId)
             throw t
         }

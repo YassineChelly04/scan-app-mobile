@@ -16,35 +16,26 @@ import kotlinx.coroutines.withContext
 /** Hands exported files and recognized text to other apps. */
 object ShareActions {
 
-    fun contentUri(context: Context, file: File): Uri =
+    private fun contentUri(context: Context, file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
-    fun sharePdf(context: Context, file: File) {
-        val uri = contentUri(context, file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(intent, null))
-    }
+    fun sharePdfs(context: Context, files: List<File>) = share(context, files, "application/pdf")
 
-    fun shareImages(context: Context, files: List<File>) {
-        if (files.isEmpty()) return
+    fun shareImages(context: Context, files: List<File>) = share(context, files, "image/jpeg")
+
+    private fun share(context: Context, files: List<File>, mimeType: String) {
         val uris = ArrayList(files.map { contentUri(context, it) })
-        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "image/jpeg"
-            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val intent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         }
-        context.startActivity(Intent.createChooser(intent, null))
-    }
-
-    fun shareText(context: Context, text: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
+        intent.type = mimeType
+        // The chooser passes read access on only for what is in the clip.
+        intent.clipData = ClipData.newUri(context.contentResolver, null, uris.first()).apply {
+            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(intent, null))
     }
 

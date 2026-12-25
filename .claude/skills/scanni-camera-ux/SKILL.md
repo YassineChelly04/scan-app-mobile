@@ -1,48 +1,40 @@
 ---
 name: scanni-camera-ux
-description: Camera-first UX rules for Scanni's scanner screen — overlay legibility, guidance copy, auto-capture etiquette, immersive chrome. Use when touching anything in ui/scanner or the live detection overlay so capturing stays fast, calm and trustworthy.
+description: Camera-first UX rules for Scanni's scanner screen — outline legibility, status line, auto-capture etiquette, control layout. Use when touching anything in ui/scanner or the live detection overlay so capturing stays fast, calm and trustworthy.
 ---
 
-# Scanni Camera UX
+# Scanni camera UX
 
-The scanner is the product's signature moment. It must feel like the phone
-*sees* the document: calm, confident, zero clutter.
+Full spec: `docs/design/DESIGN.md` 6.7 to 6.10 and 7.3.
 
-## Immersive chrome
+## Layout
 
-- True black background; controls are white on `Color.Black.copy(alpha=0.4-0.55)`
-  scrims so they read over any live image.
-- Nothing covers the center of the frame except the detection overlay itself.
-  Hints live at the top, controls at the bottom.
+- `cameraInk` everywhere outside the picture. The preview is 3:4 at full width,
+  the same shape as the photo, so what you see is what is saved.
+- Nothing sits on the picture except the page outline. Close, Auto, Import and
+  Light are above it; status line, modes and shutter are below.
+- Controls keep their size on short phones. The picture gives way.
 
-## The detection overlay
+## Outline (`OutlineOverlay`)
 
-- Quad: translucent fill (≤ 0.28 alpha) + 2.5dp stroke + corner dots. White
-  while tracking; switches to `tertiary` when locked. Color IS the status.
-- The quad position comes from `QuadStabilizer` (EMA-smoothed) — render it
-  directly; adding animation on top causes rubber-banding.
-- Never draw the overlay when detection is off (Photo mode) or unavailable —
-  absence of the quad must also be a designed state (hint explains it).
+- Dark casing under everything: magenta or white alone disappears on light wood.
+- White while tracking. Magenta (`ScanniColors.found`) runs round the edge as the
+  page stays still and closes when the photo is taken.
+- Positions come from `QuadStabilizer`, already smoothed. Do not animate them.
+- Read the outline state only in the draw phase; it changes every frame.
 
-## Guidance copy
+## Status line
 
-- One short hint at a time, in a pill: "Looking for a document…" →
-  "Hold steady" → "Captured". Text changes crossfade; the pill never jumps.
-- Never instruct with more than ~4 words; the user is holding a phone up.
+- One message, one place, at most one action ("Light on").
+- Say what to do, not what the software does: "Move back a little".
+- It is a polite live region, so TalkBack users get the same guidance.
 
-## Auto-capture etiquette
+## Automatic capture
 
-- Fires only when: steady for the full duration AND auto-capture enabled AND
-  cooldown elapsed (≥ 2s since last shot). Manual shutter always works.
-- Every capture confirms twice within 150ms: white flash + haptic. The page
-  count badge updates immediately (the stack thumbnail is the receipt).
-- After capture, re-arm silently — never freeze the preview.
-
-## Controls
-
-- Shutter: 82dp ring; the steadiness progress draws AROUND it so the finger
-  resting on the shutter watches the ring close. Locked = full ring in accent.
-- Mode switcher: horizontal pills above the shutter (Lens convention), selected
-  pill in `primary`, animated color, one tap to switch — never a dropdown.
-- Flash, gallery, page-stack: 40-48dp scrim buttons in the corners.
-- Tap-to-focus anywhere on the preview (handled by PreviewView touch listener).
+- Fires only when the page is still, sharp, bright enough, fully in view and the
+  detector is sure (`Detection.isSure`). When unsure, show "Ready" and wait.
+- The same page is never taken twice: `markCaptured` waits for a different page.
+- The shutter and the volume keys always work, whatever the detector thinks.
+- One haptic per saved photo. No white flash, no haptic on lock.
+- The next page can be captured as soon as the file is saved. Anything slower
+  belongs in `PageIntake`, in the background.

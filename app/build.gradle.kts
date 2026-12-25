@@ -14,8 +14,8 @@ android {
         applicationId = "com.scanni.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.0"
+        versionCode = 8
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -69,6 +69,7 @@ android {
     }
 
     testOptions {
+        unitTests.all { it.maxParallelForks = 3 }
         unitTests {
             // Robolectric needs the merged manifest/resources for repository tests.
             isIncludeAndroidResources = true
@@ -132,6 +133,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    // Desktop natives for the same org.opencv API: lets the detector run in JVM tests.
+    testImplementation(libs.opencv.desktop)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

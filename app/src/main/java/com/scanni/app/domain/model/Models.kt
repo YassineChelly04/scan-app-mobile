@@ -21,7 +21,7 @@ enum class ScanMode(
 ) {
     DOCUMENT(ScanFilter.AUTO, detectionEnabled = true, minAreaFraction = 0.12f),
     WHITEBOARD(ScanFilter.WHITEBOARD, detectionEnabled = true, minAreaFraction = 0.18f),
-    BUSINESS_CARD(ScanFilter.AUTO, detectionEnabled = true, minAreaFraction = 0.04f),
+    CARD(ScanFilter.AUTO, detectionEnabled = true, minAreaFraction = 0.04f),
     PHOTO(ScanFilter.PHOTO, detectionEnabled = false, minAreaFraction = 0.12f),
 }
 
@@ -35,6 +35,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val autoCapture: Boolean = true,
+    val startWithCamera: Boolean = false,
     val ocrScript: OcrScript = OcrScript.LATIN,
 )
 
@@ -50,6 +51,8 @@ data class CapturedPage(
     val quad: Quad,
     val rotationDeg: Int,
     val filter: ScanFilter,
+    /** Detection was unsure: ask the user to look at the crop. */
+    val checkCrop: Boolean = false,
 )
 
 data class Folder(
@@ -57,6 +60,8 @@ data class Folder(
     val name: String,
     val createdAt: Long,
     val documentCount: Int,
+    /** Index into the folder colours. */
+    val color: Int = 0,
 )
 
 data class Document(
@@ -67,6 +72,8 @@ data class Document(
     val updatedAt: Long,
     val pageCount: Int,
     val thumbPath: String?,
+    /** Width / height of the first page. */
+    val aspect: Float = 0.707f,
 )
 
 data class Page(

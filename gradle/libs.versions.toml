@@ -19,6 +19,7 @@ lifecycle = "2.8.7"
 mlkitTextRecognition = "16.0.1"
 navigationCompose = "2.8.9"
 opencv = "4.10.0"
+opencvDesktop = "4.9.0-0"
 pdfboxAndroid = "2.0.27.0"
 room = "2.6.1"
 splashscreen = "1.0.1"
@@ -62,6 +63,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
+opencv-desktop = { module = "org.openpnp:opencv", version.ref = "opencvDesktop" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfboxAndroid" }
 tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract4android" }
 

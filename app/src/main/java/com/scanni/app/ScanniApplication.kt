@@ -5,6 +5,8 @@ import android.os.StrictMode
 import androidx.work.Configuration
 import com.scanni.app.di.AppGraph
 import com.scanni.app.vision.VisionRuntime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class ScanniApplication : Application(), Configuration.Provider {
 
@@ -15,10 +17,12 @@ class ScanniApplication : Application(), Configuration.Provider {
         // Debug-only: surface accidental main-thread disk/network and leaked
         // Closeable/SQLite objects in logcat. penaltyLog never crashes the app.
         if (BuildConfig.DEBUG) enableStrictMode()
-        // OpenCV is needed for live camera detection from the first frame, so load it
-        // at startup. PdfBox is only used during export and initializes itself lazily
-        // in SearchablePdfWriter, keeping it off the cold-start path.
-        VisionRuntime.init()
+        // Both take a moment and are needed by the first camera frame. PdfBox loads
+        // itself when a PDF is first made.
+        graph.appScope.launch(Dispatchers.IO) {
+            VisionRuntime.init()
+            graph.documentDetector.warmUp()
+        }
     }
 
     private fun enableStrictMode() {

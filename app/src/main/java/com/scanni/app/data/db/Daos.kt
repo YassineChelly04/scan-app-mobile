@@ -16,6 +16,8 @@ data class DocumentRow(
     val updatedAt: Long,
     val pageCount: Int,
     val thumbPath: String?,
+    val firstWidth: Int?,
+    val firstHeight: Int?,
 )
 
 data class FolderRow(
@@ -23,6 +25,7 @@ data class FolderRow(
     val name: String,
     val createdAt: Long,
     val documentCount: Int,
+    val color: Int,
 )
 
 data class FtsHit(
@@ -34,17 +37,21 @@ private const val DOCUMENT_ROW_SELECT = """
     SELECT d.id, d.title, d.folderId, d.createdAt, d.updatedAt,
         (SELECT COUNT(*) FROM pages p WHERE p.documentId = d.id) AS pageCount,
         (SELECT p.thumbPath FROM pages p WHERE p.documentId = d.id
-            ORDER BY p.position ASC LIMIT 1) AS thumbPath
+            ORDER BY p.position ASC LIMIT 1) AS thumbPath,
+        (SELECT p.widthPx FROM pages p WHERE p.documentId = d.id
+            ORDER BY p.position ASC LIMIT 1) AS firstWidth,
+        (SELECT p.heightPx FROM pages p WHERE p.documentId = d.id
+            ORDER BY p.position ASC LIMIT 1) AS firstHeight
     FROM documents d
 """
 
 @Dao
 interface DocumentDao {
 
-    @Query("$DOCUMENT_ROW_SELECT ORDER BY d.updatedAt DESC")
+    @Query("$DOCUMENT_ROW_SELECT ORDER BY d.createdAt DESC")
     fun observeAll(): Flow<List<DocumentRow>>
 
-    @Query("$DOCUMENT_ROW_SELECT WHERE d.folderId = :folderId ORDER BY d.updatedAt DESC")
+    @Query("$DOCUMENT_ROW_SELECT WHERE d.folderId = :folderId ORDER BY d.createdAt DESC")
     fun observeInFolder(folderId: String): Flow<List<DocumentRow>>
 
     @Query("$DOCUMENT_ROW_SELECT WHERE d.id = :id")
@@ -54,13 +61,10 @@ interface DocumentDao {
     suspend fun getById(id: String): DocumentRow?
 
     @Query("$DOCUMENT_ROW_SELECT WHERE d.id IN (:ids)")
-    fun observeByIds(ids: List<String>): Flow<List<DocumentRow>>
-
-    @Query("$DOCUMENT_ROW_SELECT WHERE d.id IN (:ids)")
     suspend fun getManyByIds(ids: List<String>): List<DocumentRow>
 
     @Query(
-        "$DOCUMENT_ROW_SELECT WHERE d.title LIKE :pattern ESCAPE '\\' ORDER BY d.updatedAt DESC",
+        "$DOCUMENT_ROW_SELECT WHERE d.title LIKE :pattern ESCAPE '\\' ORDER BY d.createdAt DESC",
     )
     fun observeTitleMatches(pattern: String): Flow<List<DocumentRow>>
 
@@ -133,15 +137,18 @@ interface FolderDao {
 
     @Query(
         """
-        SELECT f.id, f.name, f.createdAt,
+        SELECT f.id, f.name, f.createdAt, f.color,
             (SELECT COUNT(*) FROM documents d WHERE d.folderId = f.id) AS documentCount
-        FROM folders f ORDER BY f.name COLLATE NOCASE ASC
+        FROM folders f ORDER BY f.createdAt ASC
         """,
     )
     fun observeAll(): Flow<List<FolderRow>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(folder: FolderEntity)
+
+    @Query("SELECT color FROM folders")
+    suspend fun usedColors(): List<Int>
 
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String)

@@ -1,17 +1,10 @@
 package com.scanni.app.vision
 
-import android.graphics.Bitmap
 import com.scanni.app.core.geometry.Quad
 import com.scanni.app.core.geometry.Vec2
-import com.scanni.app.core.image.ImageIo
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.opencv.android.Utils
-import org.opencv.core.Core
-import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
 import org.opencv.core.MatOfPoint2f
@@ -20,14 +13,14 @@ import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
 /**
- * Finds the dominant document quadrilateral in a frame.
+ * Classic page finder, the fallback behind [DocCornerNet].
  *
  * Two binarization strategies run over a downscaled grayscale frame — Canny edges
  * (strong outlines) and adaptive threshold (low-contrast paper on similar
  * backgrounds). Contours from both are reduced to convex quads with an epsilon
  * ladder, then scored by area x squareness; the best quad wins.
  */
-class OpenCvDocumentDetector {
+class ContourDetector {
 
     /**
      * @param gray single-channel frame, already display-oriented
@@ -89,38 +82,6 @@ class OpenCvDocumentDetector {
             binary.release()
             blurred.release()
             work.release()
-        }
-    }
-
-    /**
-     * Decodes an EXIF-oriented bitmap from [path] and detects the document quad —
-     * used by the crop editor to (re)find the paper on demand. Returns null if the
-     * image can't be read or no credible document is found.
-     */
-    suspend fun detectFile(path: String, minAreaFraction: Float = CROP_ASSIST_MIN_AREA): Quad? =
-        withContext(Dispatchers.Default) {
-            runCatching {
-                val bitmap = ImageIo.decodeOriented(path, FILE_DETECT_SIZE)
-                try {
-                    detect(bitmap, minAreaFraction)
-                } finally {
-                    bitmap.recycle()
-                }
-            }.getOrNull()
-        }
-
-    /** Detection on a captured/imported image (e.g. for initial crop suggestions). */
-    fun detect(bitmap: Bitmap, minAreaFraction: Float): Quad? {
-        if (!VisionRuntime.isAvailable) return null
-        val rgba = Mat()
-        val gray = Mat()
-        return try {
-            Utils.bitmapToMat(bitmap, rgba)
-            Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
-            detect(gray, minAreaFraction)
-        } finally {
-            rgba.release()
-            gray.release()
         }
     }
 
@@ -215,9 +176,6 @@ class OpenCvDocumentDetector {
 
     private companion object {
         const val WORK_SIZE = 480
-        const val FILE_DETECT_SIZE = 1280
-        /** Permissive area floor for on-demand crop-editor detection. */
-        const val CROP_ASSIST_MIN_AREA = 0.06f
         const val MAX_CONTOURS = 12
         const val ADAPTIVE_BLOCK = 31
         const val ADAPTIVE_C = 8.0

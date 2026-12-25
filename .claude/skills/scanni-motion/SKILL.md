@@ -3,47 +3,34 @@ name: scanni-motion
 description: Motion, animation and haptic feedback rules for Scanni's Compose UI. Use when adding or changing any UI interaction, transition, list mutation or camera feedback so the app feels alive but never sluggish.
 ---
 
-# Scanni Motion & Feedback
+# Scanni motion and feedback
 
-Motion explains causality; it is never decoration. Every animation answers
-"what just happened?" in under a third of a second.
+Motion shows what just happened. It is never decoration and never makes people wait.
 
-## Durations & easing
+## Durations
 
-- Micro feedback (press scale, color change): **120–180ms**, `tween`.
-- State/content changes (chip select, visibility, crossfade): **200–300ms**.
-- Navigation transitions: **280ms** slide+fade (already wired in `ScanniNavHost`).
-- Never exceed 450ms for anything the user waits on.
+Only the specs in `ui/theme/Motion.kt`: `press` 90 ms, `quick` 160, `move` 240,
+`land` 320, `exit` 160. No springs, no overshoot, nothing longer.
 
-## The standard catalog (stable APIs only)
+## Where it is used
 
-- Appear/disappear: `AnimatedVisibility` with `fadeIn/fadeOut` + `scaleIn/scaleOut`
-  (FABs, badges) or `slideInVertically` (bars, sheets-like panels).
-- Swap two faces of one element: `AnimatedContent` (header ↔ selection header,
-  hint text changes) or `Crossfade` (tab bodies).
-- Continuous values: `animateFloatAsState` / `animateColorAsState` with a `label`.
-- List mutations: `Modifier.animateItem()` on LazyGrid/LazyList items so
-  add/remove/reorder slide instead of teleporting.
-- Live camera geometry (the detection quad) is **already temporally smoothed**
-  by `QuadStabilizer` — do NOT add a second animation layer on top.
+- `press`: buttons, shutter, checkbox.
+- `quick`: small swaps, items changing place in the page strip.
+- `move`: header colour when the folder changes, text panel, navigation in.
+- `land`: the captured page shrinking onto the stack. The one memorable moment.
+- `exit`: anything leaving.
+- Lists use `Modifier.animateItem()`.
+- The live page outline is already smoothed by `QuadStabilizer`. Never add to it.
 
-## Haptics — the feedback map
+## Haptics
 
-Use `LocalHapticFeedback`:
-- Long-press entering selection or drag mode → `HapticFeedbackType.LongPress`.
-- Capture fired / document locked → `LongPress` (strong, single).
-- Never vibrate on plain taps, scrolls or every frame of a drag.
-
-## Camera-specific
-
-- Shutter press: scale to ~0.86 and back (140ms).
-- Capture confirmation: white flash overlay snapped to ~0.65 alpha, animated to
-  0 over ~420ms — plus haptic. Both already exist; keep them in sync.
-- Steadiness ring: driven directly by `steadyProgress` (no extra easing — the
-  data is the animation).
+- Photo saved: `CONFIRM`, once.
+- Long press that starts selecting or reordering: `LongPress`.
+- A crop corner reaching the detected corner: `TextHandleMove`.
+- Nothing on ordinary taps, scrolling or page lock.
 
 ## Don'ts
 
-- No infinite/looping animations outside progress indicators.
-- No animation that blocks input (always `tween`, never delays on click paths).
-- Don't animate text size; swap styles via `AnimatedContent` if needed.
+- No loops except progress that has no known end.
+- No blank or spinner over a page: keep the last picture until the next is ready.
+- No delays before an action takes effect.

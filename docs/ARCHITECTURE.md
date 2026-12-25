@@ -25,45 +25,58 @@ behind small interfaces.
 
 ## The scan pipeline
 
-1. **Live detection** — `CameraFrameAnalyzer` wraps each CameraX analysis frame's
-   Y-plane directly into an OpenCV `Mat` (no color conversion), rotates it to
-   display orientation and hands it to `OpenCvDocumentDetector`:
-   downscale to 480px → Gaussian blur → two binarization strategies (Canny +
-   dilate for strong outlines; adaptive threshold for low-contrast paper) →
-   contours → `approxPolyDP` over an epsilon ladder → convex 4-gons scored by
-   `area × squareness`. Result: a normalized `Quad`.
-2. **Stabilization** — `QuadStabilizer` (pure) EMA-smooths the quad, tolerates
-   short dropouts, measures steadiness, and reports
-   `Searching / Tracking(progress) / Locked`. The scanner ViewModel fires
-   auto-capture on `Locked` (respecting a 2s cooldown), drawing the progress as
-   the ring around the shutter.
-3. **Capture** — `ImageCapture` writes a JPEG into the session cache; detection
-   re-runs on the still (sharper than the preview) for the final suggested crop.
-   Pages accumulate in `ScanSession` (in-memory, shared between scanner and
-   review).
-4. **Review** — previews render via `OpenCvPageEnhancer`: perspective warp
-   (`getPerspectiveTransform` sized by opposite-edge maxima) → filter → user
-   rotation. Renders are cached on disk keyed by `(quad, rotation, filter)`.
-   The crop editor manipulates the quad with `CropGeometry` (pure): corner and
-   edge drags, bounds clamping, convexity + **signed-area orientation** guards
-   so a crop can never invert and mirror the warp.
-5. **Save** — `SaveScanUseCase` renders finals (2600px), moves originals out of
-   the cache, writes thumbnails, inserts Room rows, and enqueues OCR.
+1. **Live detection**: `CameraFrameAnalyzer` receives 960x720 RGBA frames, turns
+   them upright and calls `DocumentDetector.detectLive`:
+   - `DocCornerNet` (1.8 MB ONNX network, run by OpenCV DNN) locates the page. It
+     knows what a page looks like, so fingers, folds and larger rectangles behind
+     the page do not confuse it.
+   - `QuadRefiner` (pure Kotlin) fits a straight line to the visible paper edge on
+     each side and rebuilds the corners from where the lines meet.
+   - `ContourDetector` (classic edges and contours) is used when the network finds
+     nothing or cannot be loaded.
+   - The result has a confidence. Below `Detection.SURE` nothing is automatic.
+2. **Stabilising**: `QuadStabilizer` (pure) smooths the outline with a One Euro
+   filter, survives short dropouts, measures stillness in real time instead of
+   frames, and refuses to take the same page twice.
+3. **Capture**: `ScannerViewModel` fires when the page is locked, sharp, bright
+   enough and fully in view. The shutter is free again once the file is saved.
+   `PageIntake` then finds the exact outline on the full photo in the background.
+4. **Review**: `PageRenders` makes screen-size previews and filter samples through
+   `OpenCvPageEnhancer`. It decodes only the resolution the crop needs, restores
+   the true paper proportions (`PageAspect`, from the camera perspective and the
+   lens data in the photo) and keeps the last flattened pages in memory, so changing
+   a filter does not reopen the photo.
+5. **Crop by hand**: `CropGeometry` (pure) guards against crossed or mirrored
+   shapes. Corners move relative to the finger; edges move only across themselves.
+6. **Save**: `SaveScanUseCase` renders the final pages, copies the originals, writes
+   the rows and queues OCR. If anything fails the session is untouched and the user
+   can try again.
 
-## Filters (OpenCvPageEnhancer)
+### Measuring detection
 
-The signature "Magic" look flattens illumination instead of just boosting
-contrast: each RGB channel is divided by a blurred morphological-close estimate
-of its own background (computed at ¼ scale for speed), pushing paper to white
-while preserving ink color; then a gentle S-curve and unsharp mask. Whiteboard
-adds HSV saturation recovery; B&W uses size-adaptive Gaussian thresholding.
-If the OpenCV native library ever fails to load, the enhancer degrades to
-ColorMatrix-based filters and full-frame (no warp) — the app never breaks.
+`DetectorBenchmarkTest` runs the detector on 420 generated scenes (five kinds of
+document, four surfaces, seven kinds of trouble) and 24 without a page. It writes
+`app/build/reports/detector/benchmark.txt` and fails if accuracy drops. Generated
+scenes are for comparing versions; they do not replace trying real paper.
+
+| | 1.x contours | 2.0 live |
+|---|---|---|
+| Crop usable as is | 28% | 73% |
+| ... with nothing in the way | 53% | 96% |
+| Sure, but clearly wrong | 20% | 1% |
+| Found a page where there was none | 0% | 0% |
+
+## Filters (`OpenCvPageEnhancer`)
+
+Clean, Grayscale, B&W and Whiteboard first flatten the lighting by dividing by an
+estimate of the paper itself, so shadows go and ink keeps its colour. B&W uses
+Sauvola thresholding. If OpenCV cannot be loaded the app falls back to simple colour
+filters without straightening.
 
 ## OCR
 
-`OcrWorker` (WorkManager, unique per document, APPEND_OR_REPLACE) runs
-`RunOcrUseCase`: pick engine by settings — **ML Kit Text Recognition v2**
+`OcrWorker` (WorkManager, unique per document, newest request wins) runs
+`RunOcrUseCase`: pick engine by settings, or by the script chosen in "Read text again" — **ML Kit Text Recognition v2**
 (Latin) or **Tesseract 5** via Tesseract4Android (Arabic; `ara.traineddata`
 ships in assets and is copied to app storage on first use). Both produce
 `OcrResult(text, words[])` where each word carries a normalized bounding box.
@@ -90,8 +103,11 @@ too.
 - **Files**: `PageFileStore` owns `files/documents/<doc>/<page>_{original,
   processed,thumb}.jpg`, the scan-session cache, render-preview cache, and
   24h-pruned export cache. Database rows and files are deleted together.
-- **Settings**: DataStore preferences (theme, dynamic color, auto-capture,
-  OCR script).
+- **Settings**: DataStore preferences (theme, wallpaper colours, auto-capture, start
+  with the camera, OCR script).
+- **Deleting**: `PendingDeletes` hides documents at once and removes them six seconds
+  later, so Undo needs no copy and a crash loses nothing.
+- **Migrations** are mandatory and tested (`MigrationTest`).
 
 ## Why no DI framework / multi-module split
 
@@ -105,18 +121,18 @@ Android imports (verified by compiling it standalone in CI-less environments).
 
 ## Testing
 
-`core/` + `domain/ScanSession` are tested on the JVM with no Android
-dependencies (54 tests): quad ordering/convexity/orientation, stabilizer
-state machine, overlay coordinate mapping, crop drag rules, FTS query
-sanitizing, PDF layout math, default naming, list reordering, session ops.
-The orientation guard in `CropGeometry` exists because a test caught an edge
-dragged through its opposite edge re-forming as a mirrored quad.
+Everything in `core/` is tested on the JVM without Android. Room, saving, undo and
+the 1.x database upgrade run under Robolectric. The detector runs on desktop OpenCV.
 
 ## UI/UX skills
 
 Front-end work follows five repo skills in `.claude/skills/`:
-`scanni-design-language` (M3 tokens, spacing, type), `scanni-motion`
-(animation catalog + haptics map), `scanni-stateful-screens` (empty/loading/
+`scanni-design-language` (colour, type, shape), `scanni-motion`
+(durations and haptics), `scanni-stateful-screens` (empty/loading/
 progress/error/success for every surface), `scanni-touch-ergonomics`
 (48dp targets, reach zones, RTL, insets), `scanni-camera-ux` (overlay
 legibility, guidance copy, auto-capture etiquette).
+
+The full design, mockups and the research behind the detector are in
+[design/DESIGN.md](design/DESIGN.md) and
+[research/scanner-engineering.md](research/scanner-engineering.md).

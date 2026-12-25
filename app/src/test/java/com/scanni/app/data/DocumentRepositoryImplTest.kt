@@ -38,7 +38,7 @@ class DocumentRepositoryImplTest {
     private val cancelledDocs = mutableListOf<String>()
 
     private val scheduler = object : OcrScheduler {
-        override fun scheduleDocument(documentId: String) {}
+        override fun scheduleDocument(documentId: String, script: com.scanni.app.domain.model.OcrScript?) {}
         override fun cancelDocument(documentId: String) {
             cancelledDocs += documentId
         }

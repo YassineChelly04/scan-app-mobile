@@ -1,10 +1,9 @@
 package com.scanni.app.ui.review
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,30 +13,38 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Crop
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Rotate90DegreesCw
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.sharp.ArrowBack
+import androidx.compose.material.icons.sharp.Check
+import androidx.compose.material.icons.sharp.Crop
+import androidx.compose.material.icons.sharp.Delete
+import androidx.compose.material.icons.sharp.Edit
+import androidx.compose.material.icons.sharp.IosShare
+import androidx.compose.material.icons.sharp.MoreVert
+import androidx.compose.material.icons.sharp.PhotoCamera
+import androidx.compose.material.icons.sharp.Rotate90DegreesCw
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,375 +52,325 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scanni.app.R
 import com.scanni.app.di.AppGraph
-import com.scanni.app.domain.model.CapturedPage
-import com.scanni.app.domain.model.ScanFilter
-import com.scanni.app.ui.common.ConfirmDialog
-import com.scanni.app.ui.common.EventEffect
-import com.scanni.app.ui.common.FilterRow
+import com.scanni.app.ui.common.BottomBar
 import com.scanni.app.ui.common.CropEditor
+import com.scanni.app.ui.common.EventEffect
+import com.scanni.app.ui.common.FilterStrip
+import com.scanni.app.ui.common.IconAction
+import com.scanni.app.ui.common.KeepOrLoseDialog
+import com.scanni.app.ui.common.MainButton
 import com.scanni.app.ui.common.PageImage
-import com.scanni.app.ui.common.TextInputDialog
+import com.scanni.app.ui.common.PagePreview
+import com.scanni.app.ui.common.ProgressLine
+import com.scanni.app.ui.common.QuietButton
+import com.scanni.app.ui.common.TextAction
+import com.scanni.app.ui.common.ToolAction
+import com.scanni.app.ui.common.UndoBar
 import com.scanni.app.ui.common.graphViewModel
-import kotlin.math.roundToInt
+import com.scanni.app.ui.theme.LocalDarkTheme
+import com.scanni.app.ui.theme.Motion
+import com.scanni.app.ui.theme.SystemBarIcons
 import kotlinx.coroutines.launch
 
 @Composable
 fun ReviewScreen(
     graph: AppGraph,
-    onBackToCamera: () -> Unit,
+    onCamera: () -> Unit,
     onDiscarded: () -> Unit,
-    onSaved: (String) -> Unit,
+    onSaved: (documentId: String, share: Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
     val viewModel = graphViewModel {
-        ReviewViewModel(
-            session = graph.scanSession,
-            fileStore = graph.fileStore,
-            processor = graph.pageProcessor,
-            saveScan = graph.saveScanUseCase,
-        )
+        ReviewViewModel(graph.scanSession, graph.fileStore, graph.pageIntake, graph.pageProcessor, graph.saveScanUseCase)
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var left by remember { mutableStateOf(false) }
+    EventEffect(viewModel.saved) {
+        left = true
+        onSaved(it.documentId, it.share)
+    }
+    BackHandler { if (!state.saving) onCamera() }
+    // Nothing left to review, and no Undo waiting: back to the camera.
+    LaunchedEffect(state.pages.isEmpty(), state.saving, left) {
+        if (state.pages.isEmpty() && !state.saving && !left) onCamera()
+    }
+
+    val pager = rememberPagerState(viewModel.startIndex) { state.pages.size }
+    val cropping = state.pages.firstOrNull { it.id == state.edit.croppingPageId }
+    if (cropping != null) {
+        CropEditor(
+            imagePath = cropping.originalPath,
+            initialQuad = cropping.quad,
+            initialRotationDeg = cropping.rotationDeg,
+            detectedQuad = cropping.detectedQuad,
+            detect = { graph.documentDetector.detectFile(cropping.originalPath)?.quad },
+            onApply = { quad, turn -> viewModel.applyCrop(cropping.id, quad, turn) },
+            onCancel = viewModel::closeCrop,
+        )
+    } else {
+        val prefix = stringResource(R.string.review_default_name_prefix)
+        val suggested = rememberSaveable { graph.documentNamer.defaultName(prefix) }
+        ReviewContent(state, viewModel, pager, suggested, onCamera, onDiscarded)
+    }
+}
+
+@Composable
+private fun ReviewContent(
+    state: ReviewUiState,
+    viewModel: ReviewViewModel,
+    pager: PagerState,
+    suggested: String,
+    onCamera: () -> Unit,
+    onDiscarded: () -> Unit,
+) {
+    SystemBarIcons(dark = !LocalDarkTheme.current)
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val short = LocalConfiguration.current.screenHeightDp < 700
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(suggested)) }
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
+    val page = state.pages.getOrNull(pager.currentPage.coerceAtMost(state.pages.lastIndex))
+    val title = name.text.trim().ifEmpty { suggested }
 
-    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
-    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    var showDeletePageDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(page?.id, page?.quad, page?.rotationDeg) { page?.let(viewModel::showFilters) }
 
-    val pagerState = rememberPagerState(pageCount = { state.pages.size })
-    val currentPage = state.pages.getOrNull(pagerState.currentPage)
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding(),
+    ) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Sharp.ArrowBack, stringResource(R.string.cd_back), onCamera, enabled = !state.saving)
+            NameField(name, { name = it }, suggested, Modifier.weight(1f))
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                IconAction(Icons.Sharp.MoreVert, stringResource(R.string.cd_more_options), { menu = true }, enabled = !state.saving)
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.review_discard_menu), color = MaterialTheme.colorScheme.error) },
+                        onClick = { menu = false; askDiscard = true },
+                    )
+                }
+            }
+        }
 
-    val saveFailedMessage = stringResource(R.string.document_export_failed)
+        HorizontalPager(
+            pager,
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = if (state.pages.size > 1) 58.dp else 32.dp, vertical = 12.dp),
+            pageSpacing = 16.dp,
+            key = { state.pages.getOrNull(it)?.id ?: it },
+        ) { index ->
+            state.pages.getOrNull(index)?.let { PagePicture(it.originalPath, state.previews[it.id]) }
+        }
 
-    EventEffect(viewModel.events) { event ->
-        when (event) {
-            is ReviewEvent.Saved -> onSaved(event.documentId)
-            ReviewEvent.SaveFailed ->
-                Toast.makeText(context, saveFailedMessage, Toast.LENGTH_SHORT).show()
+        if (page != null) {
+            if (page.checkCrop) {
+                TextAction(
+                    stringResource(R.string.review_check_crop), { viewModel.openCrop(page.id) },
+                    Modifier.fillMaxWidth(), icon = Icons.Sharp.Crop, color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            PageStrip(
+                pages = state.pages,
+                previews = state.previews,
+                selected = pager.currentPage,
+                enabled = !state.saving,
+                onSelect = { scope.launch { pager.animateScrollToPage(it) } },
+                onMove = { from, to ->
+                    viewModel.movePage(from, to)
+                    scope.launch { pager.scrollToPage(to) }
+                },
+                onAdd = onCamera,
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                val free = !state.saving
+                ToolAction(Icons.Sharp.Crop, stringResource(R.string.review_action_crop), { focus.clearFocus(); viewModel.openCrop(page.id) }, free)
+                ToolAction(Icons.Sharp.Rotate90DegreesCw, stringResource(R.string.review_action_rotate), { viewModel.rotate(page.id) }, free)
+                ToolAction(Icons.Sharp.PhotoCamera, stringResource(R.string.review_action_retake), {
+                    viewModel.retake(page.id)
+                    onCamera()
+                }, free)
+                ToolAction(Icons.Sharp.Delete, stringResource(R.string.action_delete), { viewModel.deletePage(page.id) }, free)
+            }
+            if (state.edit.problem != null) {
+                SaveProblemNotice(state.edit.problem) { viewModel.save(title, share = false) }
+            } else {
+                FilterStrip(
+                    page.filter, state.filters[page.id].orEmpty(),
+                    { if (!state.saving) viewModel.setFilter(page.id, it) },
+                    Modifier.fillMaxWidth(), namesOnly = short,
+                )
+                if (state.pages.size > 1) {
+                    SameFilterRow(state.pages.size, state.edit.sameFilter) { viewModel.setSameFilter(it, page.filter) }
+                } else {
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+        state.edit.deleted?.let {
+            UndoBar(
+                stringResource(R.string.undo_page_deleted, it.index + 1),
+                stringResource(R.string.action_undo), viewModel::undoDelete,
+            )
+        }
+        BottomBar(Modifier.imePadding()) {
+            if (state.saving) {
+                MainButton(
+                    stringResource(R.string.review_saving_page, state.edit.savingPage, state.pages.size), {},
+                    Modifier.weight(1f), progress = state.edit.savingPage / (state.pages.size + 1f),
+                )
+            } else {
+                QuietButton(
+                    stringResource(R.string.action_save), { focus.clearFocus(); viewModel.save(title, share = false) },
+                    Modifier.width(112.dp), enabled = page != null,
+                )
+                MainButton(
+                    stringResource(R.string.review_share_pdf), { focus.clearFocus(); viewModel.save(title, share = true) },
+                    Modifier.weight(1f), icon = rememberVectorPainter(Icons.Sharp.IosShare), enabled = page != null,
+                )
+            }
         }
     }
 
-    // All pages deleted -> back to the camera.
-    LaunchedEffect(state.pages.isEmpty()) {
-        if (state.pages.isEmpty() && !state.saving) onBackToCamera()
+    if (askDiscard) {
+        KeepOrLoseDialog(
+            pluralStringResource(R.plurals.scan_leave_title, state.pages.size, state.pages.size),
+            stringResource(R.string.scan_leave_body),
+            stringResource(R.string.scan_leave_keep),
+            stringResource(R.string.scan_leave_discard),
+            onKeep = { askDiscard = false },
+            onLose = {
+                askDiscard = false
+                onDiscarded()
+                viewModel.discard()
+            },
+        )
     }
+}
 
-    LaunchedEffect(pagerState.currentPage, state.pages.size) {
-        currentPage?.let { viewModel.ensureFilterChips(it.id) }
+/** The page at its own shape: finished picture, or the photo while that is being made. */
+@Composable
+fun PagePicture(originalPath: String, preview: PagePreview?) {
+    var ratio by remember { mutableStateOf(0.707f) }
+    val description = stringResource(R.string.review_processing).takeIf { preview?.processing != false }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .aspectFit(ratio)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            PageImage(preview?.path ?: originalPath, Modifier.fillMaxSize(), contentDescription = description, onRatio = { ratio = it })
+            if (preview == null || preview.processing) {
+                ProgressLine(null, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+            }
+        }
     }
+}
 
-    BackHandler(enabled = state.croppingPageId == null) { showDiscardDialog = true }
+/** Largest size with this [ratio] that fits, whichever side is the limit. */
+private fun Modifier.aspectFit(ratio: Float) = layout { measurable, limits ->
+    val width = minOf(limits.maxWidth, (limits.maxHeight * ratio).toInt()).coerceAtLeast(1)
+    val height = (width / ratio).toInt().coerceIn(1, limits.maxHeight.coerceAtLeast(1))
+    val placed = measurable.measure(Constraints.fixed(width, height))
+    layout(width, height) { placed.place(0, 0) }
+}
 
-    Scaffold(
-        topBar = {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                    .height(56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBackToCamera) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_back))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.review_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (state.pages.isNotEmpty()) {
-                        Text(
-                            stringResource(
-                                R.string.review_page_indicator,
-                                pagerState.currentPage + 1,
-                                state.pages.size,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = { showDeletePageDialog = true },
-                    enabled = currentPage != null && !state.saving,
-                ) {
-                    Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete))
-                }
-                Button(
-                    onClick = { showSaveDialog = true },
-                    enabled = state.pages.isNotEmpty() && !state.saving,
-                    modifier = Modifier.padding(end = 12.dp),
-                ) {
-                    Text(
-                        if (state.saving) {
-                            stringResource(R.string.review_saving)
-                        } else {
-                            stringResource(R.string.action_save)
-                        },
+@Composable
+private fun NameField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, suggested: String, modifier: Modifier) {
+    val focus = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value,
+        onChange,
+        modifier.onFocusChanged {
+            if (it.isFocused && !focused) onChange(value.copy(selection = TextRange(0, value.text.length)))
+            if (!it.isFocused && focused && value.text.isBlank()) onChange(TextFieldValue(suggested))
+            focused = it.isFocused
+        },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.labelLarge.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        decorationBox = { field ->
+            Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.weight(1f, fill = false).drawBehind {
+                        val y = size.height + 3.dp.toPx()
+                        val w = if (focused) 2.dp else 1.dp
+                        drawLine(if (focused) colors.primary else colors.outline, Offset(0f, y), Offset(size.width, y), w.toPx())
+                    },
+                ) { field() }
+                if (!focused) {
+                    Icon(
+                        Icons.Sharp.Edit, stringResource(R.string.review_document_name_hint),
+                        Modifier.padding(start = 8.dp).size(18.dp), tint = colors.onSurfaceVariant,
                     )
                 }
             }
         },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            // Page preview pager
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                pageSpacing = 16.dp,
-                contentPadding = PaddingValues(horizontal = 24.dp),
-            ) { index ->
-                val page = state.pages.getOrNull(index) ?: return@HorizontalPager
-                val preview = state.previews[page.id]
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PageImage(
-                        path = preview?.path,
-                        revision = preview?.key?.hashCode() ?: 0,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(MaterialTheme.shapes.medium),
-                    )
-                    if (preview == null || preview.processing) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
+    )
+}
 
-            // Filter carousel for the current page
-            currentPage?.let { page ->
-                FilterRow(
-                    selected = page.filter,
-                    chipPathFor = { filter -> state.filterChips["${page.id}:${filter.name}"] },
-                    onSelect = { viewModel.setFilter(page.id, it) },
-                )
-            }
-
-            // Toolbar: crop / rotate / add page
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                ToolbarAction(
-                    icon = Icons.Rounded.Crop,
-                    label = stringResource(R.string.review_action_crop),
-                    enabled = currentPage != null,
-                ) { currentPage?.let { viewModel.openCrop(it.id) } }
-                ToolbarAction(
-                    icon = Icons.Rounded.Rotate90DegreesCw,
-                    label = stringResource(R.string.review_action_rotate),
-                    enabled = currentPage != null,
-                ) { currentPage?.let { viewModel.rotate(it.id) } }
-                ToolbarAction(
-                    icon = Icons.Rounded.Add,
-                    label = stringResource(R.string.review_action_add_page),
-                    enabled = !state.saving,
-                ) { onBackToCamera() }
-            }
-
-            // Reorderable thumbnail strip
-            ThumbnailStrip(
-                pages = state.pages,
-                previews = state.previews,
-                currentIndex = pagerState.currentPage,
-                onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
-                onMove = { from, to ->
-                    viewModel.movePage(from, to)
-                    scope.launch { pagerState.scrollToPage(to) }
-                },
-            )
-        }
-    }
-
-    // --- Overlays & dialogs ---
-
-    state.croppingPageId?.let { pageId ->
-        val page = state.pages.firstOrNull { it.id == pageId }
-        if (page != null) {
-            Box(Modifier.zIndex(10f)) {
-                CropEditor(
-                    imagePath = page.originalPath,
-                    initialQuad = page.quad,
-                    detectedQuad = page.detectedQuad,
-                    onApply = { viewModel.applyCrop(pageId, it) },
-                    onCancel = { viewModel.closeCrop() },
-                    detect = { graph.documentDetector.detectFile(page.originalPath) },
-                )
-            }
-        }
-    }
-
-    if (showSaveDialog) {
-        val prefix = stringResource(R.string.review_default_name_prefix)
-        TextInputDialog(
-            title = stringResource(R.string.review_save_dialog_title),
-            placeholder = stringResource(R.string.review_document_name_hint),
-            confirmLabel = stringResource(R.string.action_save),
-            initialValue = remember { graph.documentNamer.defaultName(prefix) },
-            onConfirm = { title ->
-                showSaveDialog = false
-                viewModel.save(title)
-            },
-            onDismiss = { showSaveDialog = false },
-        )
-    }
-
-    if (showDiscardDialog) {
-        ConfirmDialog(
-            title = stringResource(R.string.review_discard_title),
-            message = stringResource(R.string.review_discard_body),
-            confirmLabel = stringResource(R.string.review_discard_confirm),
-            onConfirm = {
-                showDiscardDialog = false
-                viewModel.discard()
-                onDiscarded()
-            },
-            onDismiss = { showDiscardDialog = false },
-        )
-    }
-
-    if (showDeletePageDialog && currentPage != null) {
-        ConfirmDialog(
-            message = stringResource(R.string.review_delete_page_message),
-            confirmLabel = stringResource(R.string.action_delete),
-            onConfirm = {
-                showDeletePageDialog = false
-                viewModel.deletePage(currentPage.id)
-            },
-            onDismiss = { showDeletePageDialog = false },
-        )
+@Composable
+private fun SameFilterRow(count: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val fill by animateFloatAsState(if (checked) 1f else 0f, Motion.press(), label = "check")
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).height(48.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val shape = RoundedCornerShape(2.dp)
+        Box(
+            Modifier.size(20.dp).background(colors.primary.copy(alpha = fill), shape)
+                .border(2.dp, if (checked) colors.primary else colors.outline, shape),
+            contentAlignment = Alignment.Center,
+        ) { if (checked) Icon(Icons.Sharp.Check, null, Modifier.size(16.dp), tint = colors.onPrimary) }
+        Text(pluralStringResource(R.plurals.review_filter_all, count, count), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-private fun ToolbarAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+private fun SaveProblemNotice(problem: SaveProblem, onRetry: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(colors.errorContainer, MaterialTheme.shapes.small)
+            .semantics { liveRegion = LiveRegionMode.Assertive }
+            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-            },
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-/** Thumbnail strip with long-press drag to reorder. */
-@Composable
-private fun ThumbnailStrip(
-    pages: List<CapturedPage>,
-    previews: Map<String, PagePreview>,
-    currentIndex: Int,
-    onSelect: (Int) -> Unit,
-    onMove: (Int, Int) -> Unit,
-) {
-    val density = LocalDensity.current
-    val itemSlotPx = with(density) { (56 + 8).dp.toPx() }
-    var draggingIndex by remember { mutableIntStateOf(-1) }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(pages.size, key = { pages[it].id }) { index ->
-            val page = pages[index]
-            val isDragging = index == draggingIndex
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .graphicsLayer {
-                        if (isDragging) {
-                            translationX = dragOffsetX
-                            scaleX = 1.08f
-                            scaleY = 1.08f
-                        }
-                    }
-                    .clip(MaterialTheme.shapes.small)
-                    .border(
-                        width = if (index == currentIndex) 2.5.dp else 1.dp,
-                        color = if (index == currentIndex) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                        shape = MaterialTheme.shapes.small,
-                    )
-                    .clickable { onSelect(index) }
-                    .pointerInput(index, pages.size) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                draggingIndex = index
-                                dragOffsetX = 0f
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                dragOffsetX += amount.x
-                            },
-                            onDragEnd = {
-                                val shift = (dragOffsetX / itemSlotPx).roundToInt()
-                                val target = (index + shift).coerceIn(0, pages.size - 1)
-                                if (target != index) onMove(index, target)
-                                draggingIndex = -1
-                                dragOffsetX = 0f
-                            },
-                            onDragCancel = {
-                                draggingIndex = -1
-                                dragOffsetX = 0f
-                            },
-                        )
-                    },
-            ) {
-                PageImage(
-                    path = previews[page.id]?.path,
-                    revision = previews[page.id]?.key?.hashCode() ?: 0,
-                    modifier = Modifier.fillMaxSize(),
-                )
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.review_save_failed), color = colors.onErrorContainer, style = MaterialTheme.typography.labelMedium)
+            if (problem == SaveProblem.STORAGE_FULL) {
+                Text(stringResource(R.string.review_storage_full), color = colors.onErrorContainer, style = MaterialTheme.typography.bodySmall)
             }
         }
+        TextAction(stringResource(R.string.action_retry), onRetry, color = colors.onErrorContainer)
     }
 }

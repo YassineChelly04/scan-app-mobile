@@ -47,7 +47,7 @@ class DocumentRepositoryImpl(
 
     override fun observeFolders(): Flow<List<Folder>> =
         folderDao.observeAll().map { rows ->
-            rows.map { Folder(it.id, it.name, it.createdAt, it.documentCount) }
+            rows.map { Folder(it.id, it.name, it.createdAt, it.documentCount, it.color) }
         }
 
     override fun observeDocument(documentId: String): Flow<Document?> =
@@ -197,7 +197,10 @@ class DocumentRepositoryImpl(
 
     override suspend fun createFolder(name: String): String {
         val id = UUID.randomUUID().toString()
-        folderDao.insert(FolderEntity(id = id, name = name, createdAt = clock()))
+        // Least-used colour first, so neighbouring folders stay easy to tell apart.
+        val used = folderDao.usedColors()
+        val color = (0 until FOLDER_COLORS).minBy { c -> used.count { it == c } }
+        folderDao.insert(FolderEntity(id = id, name = name, createdAt = clock(), color = color))
         return id
     }
 
@@ -217,6 +220,11 @@ class DocumentRepositoryImpl(
         updatedAt = updatedAt,
         pageCount = pageCount,
         thumbPath = thumbPath,
+        aspect = if (firstWidth != null && firstHeight != null && firstHeight > 0) {
+            firstWidth.toFloat() / firstHeight
+        } else {
+            0.707f
+        },
     )
 
     private fun PageEntity.toDomain() = Page(
@@ -235,4 +243,8 @@ class DocumentRepositoryImpl(
         ocrText = ocrText,
         ocrWordsJson = ocrWordsJson,
     )
+
+    private companion object {
+        const val FOLDER_COLORS = 6
+    }
 }

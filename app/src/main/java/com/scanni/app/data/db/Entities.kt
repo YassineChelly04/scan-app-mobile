@@ -1,5 +1,6 @@
 package com.scanni.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
@@ -11,6 +12,8 @@ data class FolderEntity(
     @PrimaryKey val id: String,
     val name: String,
     val createdAt: Long,
+    /** Index into the folder colours (added in schema 2). */
+    @ColumnInfo(defaultValue = "0") val color: Int = 0,
 )
 
 @Entity(

@@ -19,11 +19,10 @@ class RunOcrUseCase(
     private val engineProvider: (OcrScript) -> OcrEngine,
 ) {
     /** @return true when every pending page was recognized successfully. */
-    suspend operator fun invoke(documentId: String): Boolean = withContext(Dispatchers.Default) {
+    suspend operator fun invoke(documentId: String, script: OcrScript? = null): Boolean = withContext(Dispatchers.Default) {
         val pages = repository.getPages(documentId).filter { it.ocrStatus != OcrStatus.DONE }
         if (pages.isEmpty()) return@withContext true
-        val script = settingsRepository.current().ocrScript
-        val engine = engineProvider(script)
+        val engine = engineProvider(script ?: settingsRepository.current().ocrScript)
 
         var allOk = true
         for (page in pages) {

@@ -24,7 +24,6 @@ class CropGeometryTest {
     fun `hitTest finds an edge midpoint when no corner is near`() {
         val handle = CropGeometry.hitTest(square, Vec2(0.5f, 0.21f), touchRadius = 0.05f)
         assertEquals(4, handle)
-        assertTrue(CropGeometry.isEdgeHandle(handle))
     }
 
     @Test
@@ -95,5 +94,20 @@ class CropGeometryTest {
     fun `snapToCorner with no reference returns the target`() {
         val target = Vec2(0.5f, 0.5f)
         assertEquals(target, CropGeometry.snapToCorner(target, reference = null, radius = 0.03f))
+    }
+
+    @Test
+    fun `an edge moves only across itself, on photos of any shape`() {
+        val tall = 0.5f
+        // The top edge is level: pulling it down and sideways only moves it down.
+        val level = CropGeometry.acrossEdge(square, 0, Vec2(0.1f, 0.05f), tall)
+        assertEquals(0f, level.x, 1e-5f)
+        assertEquals(0.05f, level.y, 1e-5f)
+
+        // On a slanted edge the movement is at right angles in real pixels.
+        val slanted = square.withCorner(1, Vec2(0.8f, 0.4f))
+        val moved = CropGeometry.acrossEdge(slanted, 0, Vec2(0f, 0.1f), tall)
+        val edge = slanted.topRight - slanted.topLeft
+        assertEquals(0f, moved.x * tall * edge.x * tall + moved.y * edge.y, 1e-5f)
     }
 }

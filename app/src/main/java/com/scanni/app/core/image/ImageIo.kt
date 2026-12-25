@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -84,6 +85,17 @@ object ImageIo {
         val rotation = exifRotationDegrees(path)
         return if (rotation == 0) bitmap else rotate(bitmap, rotation)
     }
+
+    /** Focal length in units of the image's long side, from EXIF, or null when unknown. */
+    fun focalRatio(path: String): Double? = runCatching {
+        val exif = ExifInterface(path)
+        val f35 = exif.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)
+        val (w, h) = orientedSize(path)
+        if (f35 <= 0 || w <= 0 || h <= 0) return null
+        f35 / FULL_FRAME_DIAGONAL_MM * hypot(w.toDouble(), h.toDouble()) / max(w, h)
+    }.getOrNull()
+
+    private const val FULL_FRAME_DIAGONAL_MM = 43.27
 
     private fun exifRotationDegrees(path: String): Int = try {
         when (
