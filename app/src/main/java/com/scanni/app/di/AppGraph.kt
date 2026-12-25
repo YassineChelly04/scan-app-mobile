@@ -6,6 +6,8 @@ import com.scanni.app.data.DocumentRepositoryImpl
 import com.scanni.app.data.SettingsRepositoryImpl
 import com.scanni.app.data.db.ScanniDatabase
 import com.scanni.app.data.files.PageFileStore
+import com.scanni.app.domain.PageIntake
+import com.scanni.app.domain.PendingDeletes
 import com.scanni.app.domain.ScanSession
 import com.scanni.app.domain.model.OcrScript
 import com.scanni.app.domain.ocr.OcrEngine
@@ -22,8 +24,12 @@ import com.scanni.app.ocr.MlKitLatinOcrEngine
 import com.scanni.app.ocr.OcrWorkerFactory
 import com.scanni.app.ocr.TesseractArabicOcrEngine
 import com.scanni.app.ocr.WorkManagerOcrScheduler
-import com.scanni.app.vision.OpenCvDocumentDetector
+import com.scanni.app.vision.DocumentDetector
 import com.scanni.app.vision.OpenCvPageEnhancer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * Hand-wired composition root. Everything is a lazy singleton created on first
@@ -38,14 +44,30 @@ class AppGraph(private val appContext: Context) {
     val database: ScanniDatabase by lazy { ScanniDatabase.create(appContext) }
 
     val documentRepository: DocumentRepository by lazy {
-        DocumentRepositoryImpl(database, fileStore)
+        DocumentRepositoryImpl(database, fileStore, ocrScheduler)
     }
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepositoryImpl(appContext) }
 
     val scanSession: ScanSession by lazy { ScanSession() }
 
-    val documentDetector: OpenCvDocumentDetector by lazy { OpenCvDocumentDetector() }
+    /** Outlives screens: work the user started must finish even if they navigate away. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Volume-key presses, consumed by the scanner while it is on screen. */
+    val shutterKey = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    val documentDetector: DocumentDetector by lazy {
+        DocumentDetector {
+            runCatching {
+                appContext.assets.open("models/doccornernet_lean.onnx").use { it.readBytes() }
+            }.getOrNull()
+        }
+    }
+
+    val pageIntake: PageIntake by lazy {
+        PageIntake(scanSession, fileStore, documentDetector, appScope)
+    }
 
     val pageProcessor: PageProcessor by lazy { OpenCvPageEnhancer() }
 
@@ -78,6 +100,8 @@ class AppGraph(private val appContext: Context) {
     val exportDocumentUseCase: ExportDocumentUseCase by lazy {
         ExportDocumentUseCase(documentRepository, fileStore, pdfWriter)
     }
+
+    val pendingDeletes: PendingDeletes by lazy { PendingDeletes(documentRepository, appScope) }
 
     val workerFactory: OcrWorkerFactory by lazy { OcrWorkerFactory { runOcrUseCase } }
 }

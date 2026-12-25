@@ -46,21 +46,6 @@ class OverlayTransformTest {
     }
 
     @Test
-    fun `view to image is the inverse of image to view`() {
-        val t = OverlayTransform(
-            imageWidth = 480f,
-            imageHeight = 640f,
-            viewWidth = 1080f,
-            viewHeight = 1920f,
-            mode = OverlayTransform.ScaleMode.FILL,
-        )
-        val original = Vec2(0.31f, 0.77f)
-        val roundTrip = t.viewToImage(t.imageToView(original))
-        assertEquals(original.x, roundTrip.x, 1e-4f)
-        assertEquals(original.y, roundTrip.y, 1e-4f)
-    }
-
-    @Test
     fun `quad mapping maps every corner`() {
         val t = OverlayTransform(
             imageWidth = 100f,

@@ -50,11 +50,9 @@ class PageFileStore(private val context: Context) {
 
     fun persistOriginal(documentId: String, pageId: String, sessionPath: String): File {
         val target = File(pageDir(documentId), "${pageId}_original.jpg")
-        val source = File(sessionPath)
-        if (!source.renameTo(target)) {
-            source.copyTo(target, overwrite = true)
-            source.delete()
-        }
+        // Copied, not moved: until the document row exists the session must stay
+        // intact, so a save that fails halfway can simply be retried.
+        File(sessionPath).copyTo(target, overwrite = true)
         return target
     }
 
@@ -84,6 +82,8 @@ class PageFileStore(private val context: Context) {
 
     fun loadBitmap(path: String, maxDimension: Int): Bitmap =
         ImageIo.decodeOriented(path, maxDimension)
+
+    fun isStorageFull(): Boolean = context.filesDir.usableSpace < LOW_SPACE_BYTES
 
     // --- Exports ---
 
@@ -126,6 +126,7 @@ class PageFileStore(private val context: Context) {
     }
 
     private companion object {
+        const val LOW_SPACE_BYTES = 20L * 1024 * 1024
         const val EXPORT_TTL_MS = 24L * 60 * 60 * 1000
     }
 }

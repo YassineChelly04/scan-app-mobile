@@ -78,16 +78,7 @@ jobs:
             echo
             echo "Open the file on your Android phone (8.0+) and tap install."
             echo
-            echo "<details><summary><b>What's inside</b></summary>"
-            echo
-            echo "- 📷 Live document edge detection with auto-capture"
-            echo "- ✂️ Intelligent crop with magnifier-assisted manual editor"
-            echo "- 🎨 Six smart filters (Magic color, B&W, Whiteboard, …)"
-            echo "- 🔤 On-device OCR — Latin (ML Kit) + Arabic (Tesseract, offline)"
-            echo "- 🔎 Full-text search across all scans"
-            echo "- 📄 Searchable PDF export (invisible text layer, Arabic included)"
-            echo "- 🔒 100% offline — the camera is the only permission"
-            echo "</details>"
+            cat "$GITHUB_WORKSPACE/docs/releases/${TAG}.md" 2>/dev/null || true
             echo
             echo "### Checksums (SHA-256)"
             echo '```'

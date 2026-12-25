@@ -27,6 +27,45 @@ class ScanSession {
         _pages.update { it + page }
     }
 
+    /** Folder the finished document goes into, when the scan began inside one. */
+    var folderId: String? = null
+
+    private val _retaking = MutableStateFlow<String?>(null)
+
+    /** Page the next photo replaces, or null when photos are appended. */
+    val retaking: StateFlow<String?> = _retaking
+
+    fun startRetake(pageId: String?) {
+        _retaking.value = pageId
+    }
+
+    private var openAt: String? = null
+
+    /** Index review should open on, once; 0 unless a page was just retaken. */
+    fun takeOpenAt(): Int {
+        val id = openAt
+        openAt = null
+        return _pages.value.indexOfFirst { it.id == id }.coerceAtLeast(0)
+    }
+
+    /** Puts [page] where the page being retaken was; appends if that page is gone. */
+    fun replaceRetaken(page: CapturedPage) {
+        val target = _retaking.value
+        _retaking.value = null
+        openAt = page.id
+        _pages.update { pages ->
+            if (pages.any { it.id == target }) pages.map { if (it.id == target) page else it } else pages + page
+        }
+    }
+
+    fun insert(index: Int, page: CapturedPage) {
+        _pages.update { it.toMutableList().apply { add(index.coerceIn(0, size), page) } }
+    }
+
+    fun updateAll(transform: (CapturedPage) -> CapturedPage) {
+        _pages.update { it.map(transform) }
+    }
+
     fun remove(pageId: String): CapturedPage? {
         var removed: CapturedPage? = null
         _pages.update { pages ->
@@ -48,5 +87,8 @@ class ScanSession {
 
     fun clear() {
         _pages.value = emptyList()
+        _retaking.value = null
+        folderId = null
+        _mode.value = ScanMode.DOCUMENT
     }
 }

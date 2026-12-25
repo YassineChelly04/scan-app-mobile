@@ -28,6 +28,7 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
             themeMode = prefs[KEY_THEME]?.toEnumOrNull<ThemeMode>() ?: ThemeMode.SYSTEM,
             dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: false,
             autoCapture = prefs[KEY_AUTO_CAPTURE] ?: true,
+            startWithCamera = prefs[KEY_START_CAMERA] ?: false,
             ocrScript = prefs[KEY_OCR_SCRIPT]?.toEnumOrNull<OcrScript>() ?: OcrScript.LATIN,
         )
     }
@@ -46,6 +47,10 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
         dataStore.edit { it[KEY_AUTO_CAPTURE] = enabled }
     }
 
+    override suspend fun setStartWithCamera(enabled: Boolean) {
+        dataStore.edit { it[KEY_START_CAMERA] = enabled }
+    }
+
     override suspend fun setOcrScript(script: OcrScript) {
         dataStore.edit { it[KEY_OCR_SCRIPT] = script.name }
     }
@@ -54,6 +59,7 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
         val KEY_THEME = stringPreferencesKey("theme_mode")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val KEY_AUTO_CAPTURE = booleanPreferencesKey("auto_capture")
+        val KEY_START_CAMERA = booleanPreferencesKey("start_with_camera")
         val KEY_OCR_SCRIPT = stringPreferencesKey("ocr_script")
 
         inline fun <reified T : Enum<T>> String.toEnumOrNull(): T? =

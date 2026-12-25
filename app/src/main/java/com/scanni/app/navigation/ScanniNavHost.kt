@@ -1,11 +1,18 @@
 package com.scanni.app.navigation
 
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -17,6 +24,7 @@ import com.scanni.app.ui.library.LibraryScreen
 import com.scanni.app.ui.review.ReviewScreen
 import com.scanni.app.ui.scanner.ScannerScreen
 import com.scanni.app.ui.settings.SettingsScreen
+import com.scanni.app.ui.theme.Motion
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -29,94 +37,85 @@ object ScannerRoute
 object ReviewRoute
 
 @Serializable
-data class DocumentRoute(val documentId: String)
+data class DocumentRoute(val documentId: String, val share: Boolean = false)
 
 @Serializable
-data class EditPageRoute(val documentId: String, val pageId: String)
+data class EditPageRoute(val pageId: String)
 
 @Serializable
 object SettingsRoute
 
+/** @param startWithCamera opens the scanner over the library when the app starts */
 @Composable
-fun ScanniNavHost(graph: AppGraph) {
-    val navController = rememberNavController()
+fun ScanniNavHost(graph: AppGraph, startWithCamera: Boolean) {
+    val nav = rememberNavController()
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!started && startWithCamera) nav.navigate(ScannerRoute)
+        started = true
+    }
 
     NavHost(
-        navController = navController,
+        nav,
         startDestination = LibraryRoute,
-        enterTransition = {
-            slideInHorizontally(tween(280)) { it / 4 } + fadeIn(tween(280))
-        },
-        exitTransition = {
-            slideOutHorizontally(tween(280)) { -it / 6 } + fadeOut(tween(280))
-        },
-        popEnterTransition = {
-            slideInHorizontally(tween(280)) { -it / 6 } + fadeIn(tween(280))
-        },
-        popExitTransition = {
-            slideOutHorizontally(tween(280)) { it / 4 } + fadeOut(tween(280))
-        },
+        enterTransition = { slideInHorizontally(Motion.move()) { forward * it / 8 } + fadeIn(Motion.move()) },
+        exitTransition = { fadeOut(Motion.exit()) },
+        popEnterTransition = { fadeIn(Motion.move()) },
+        popExitTransition = { slideOutHorizontally(Motion.exit()) { forward * it / 8 } + fadeOut(Motion.exit()) },
     ) {
         composable<LibraryRoute> {
             LibraryScreen(
-                graph = graph,
-                onScan = { navController.navigate(ScannerRoute) },
-                onOpenDocument = { id -> navController.navigate(DocumentRoute(id)) },
-                onOpenSettings = { navController.navigate(SettingsRoute) },
+                graph,
+                onScan = { nav.navigate(ScannerRoute) { launchSingleTop = true } },
+                onReview = { nav.navigate(ReviewRoute) { launchSingleTop = true } },
+                onOpenDocument = { nav.navigate(DocumentRoute(it)) { launchSingleTop = true } },
+                onOpenSettings = { nav.navigate(SettingsRoute) { launchSingleTop = true } },
             )
         }
-
         composable<ScannerRoute> {
             ScannerScreen(
-                graph = graph,
-                onClose = {
-                    graph.scanSession.clear()
-                    graph.fileStore.clearSession()
-                    navController.popBackStack()
-                },
-                onReview = { navController.navigate(ReviewRoute) },
+                graph,
+                onLeave = { nav.backToLibrary() },
+                onReview = { nav.navigate(ReviewRoute) { launchSingleTop = true } },
             )
         }
-
         composable<ReviewRoute> {
             ReviewScreen(
-                graph = graph,
-                onBackToCamera = { navController.popBackStack() },
-                onDiscarded = { navController.popBackStack(LibraryRoute, inclusive = false) },
-                onSaved = { documentId ->
-                    navController.navigate(DocumentRoute(documentId)) {
-                        popUpTo(LibraryRoute) { inclusive = false }
+                graph,
+                onCamera = {
+                    // After importing from the library there is no camera underneath.
+                    if (!nav.popBackStack(ScannerRoute, inclusive = false)) {
+                        nav.navigate(ScannerRoute) { popUpTo(ReviewRoute) { inclusive = true } }
                     }
                 },
-            )
-        }
-
-        composable<DocumentRoute> { entry ->
-            val route = entry.toRoute<DocumentRoute>()
-            DocumentScreen(
-                graph = graph,
-                documentId = route.documentId,
-                onBack = { navController.popBackStack() },
-                onEditPage = { pageId ->
-                    navController.navigate(EditPageRoute(route.documentId, pageId))
+                onDiscarded = { nav.backToLibrary() },
+                onSaved = { id, share ->
+                    nav.navigate(DocumentRoute(id, share)) { popUpTo(LibraryRoute) }
                 },
             )
         }
-
-        composable<EditPageRoute> { entry ->
-            val route = entry.toRoute<EditPageRoute>()
-            EditPageScreen(
-                graph = graph,
-                pageId = route.pageId,
-                onDone = { navController.popBackStack() },
+        composable<DocumentRoute> { entry ->
+            val route = entry.toRoute<DocumentRoute>()
+            // Sharing was asked for once; coming back to this screen must not repeat it.
+            var share by rememberSaveable { mutableStateOf(route.share) }
+            DocumentScreen(
+                graph, route.documentId, shareNow = share,
+                onBack = { nav.backToLibrary() },
+                onEditPage = { nav.navigate(EditPageRoute(it)) { launchSingleTop = true } },
             )
+            LaunchedEffect(Unit) { share = false }
         }
-
+        composable<EditPageRoute> { entry ->
+            EditPageScreen(graph, entry.toRoute<EditPageRoute>().pageId, onDone = { nav.popBackStack<EditPageRoute>(inclusive = true) })
+        }
         composable<SettingsRoute> {
-            SettingsScreen(
-                graph = graph,
-                onBack = { navController.popBackStack() },
-            )
+            SettingsScreen(graph, onBack = { nav.popBackStack<SettingsRoute>(inclusive = true) })
         }
     }
+}
+
+/** Safe to call twice: a fast double tap must not pop the library itself. */
+private fun NavController.backToLibrary() {
+    popBackStack(LibraryRoute, inclusive = false)
 }

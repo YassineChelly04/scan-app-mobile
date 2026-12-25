@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Language of this file, used to format dates. -->
+    <string name="language_tag">en</string>
     <string name="app_name">Scanni</string>
 
     <!-- Common -->
@@ -8,49 +10,37 @@
     <string name="action_delete">Delete</string>
     <string name="action_done">Done</string>
     <string name="action_rename">Rename</string>
-    <string name="action_retry">Retry</string>
+    <string name="action_retry">Try again</string>
     <string name="action_save">Save</string>
-    <string name="action_share">Share</string>
     <string name="cd_back">Back</string>
     <string name="cd_close">Close</string>
     <string name="cd_more_options">More options</string>
     <string name="processing">Processing…</string>
 
     <!-- Library -->
-    <string name="library_search_hint">Search documents &amp; text</string>
-    <string name="library_empty_title">Nothing scanned yet</string>
-    <string name="library_empty_body">Point your camera at a document and Scanni will find the edges, crop it and make the text searchable.</string>
-    <string name="library_no_results">No documents match “%1$s”</string>
+    <string name="library_search_hint">Search titles and text</string>
+    <string name="library_empty_title">Scan your first page</string>
+    <string name="library_empty_body">Lay it flat on something darker than the paper. Scanni finds the edges, straightens the page and reads the text, all on this phone.</string>
+    <string name="library_no_results">Nothing contains “%1$s”</string>
     <string name="library_scan">Scan</string>
     <string name="library_selected_count">%1$d selected</string>
     <string name="library_settings">Settings</string>
-    <plurals name="library_page_count">
-        <item quantity="one">%1$d page</item>
-        <item quantity="other">%1$d pages</item>
-    </plurals>
 
     <!-- Folders -->
     <string name="folder_all_documents">All</string>
     <string name="folder_new">New folder</string>
     <string name="folder_name_hint">Folder name</string>
     <string name="folder_none">No folder</string>
-    <string name="folder_delete_message">Delete “%1$s”? Documents inside it are kept and moved out of the folder.</string>
     <string name="folder_move_title">Move to folder</string>
 
-    <!-- Delete documents -->
-    <plurals name="delete_documents_message">
-        <item quantity="one">Delete this document? Its pages and recognized text are removed permanently.</item>
-        <item quantity="other">Delete %1$d documents? Their pages and recognized text are removed permanently.</item>
-    </plurals>
-
     <!-- Scanner -->
-    <string name="scanner_permission_title">Camera access needed</string>
-    <string name="scanner_permission_body">Scanni uses the camera to detect and capture documents. Nothing leaves your device.</string>
+    <string name="scanner_permission_title">Scanni needs the camera to scan</string>
+    <string name="scanner_permission_body">Photos stay on this phone. Scanni has no account and never uploads your pages.</string>
     <string name="scanner_permission_grant">Allow camera</string>
-    <string name="scanner_hint_searching">Looking for a document…</string>
-    <string name="scanner_hint_hold_steady">Hold steady</string>
-    <string name="scanner_hint_captured">Captured</string>
-    <string name="scanner_mode_document">Document</string>
+    <string name="scanner_hint_searching">Point at a page</string>
+    <string name="scanner_hint_hold_steady">Hold still</string>
+    <string name="scanner_hint_captured">Got it</string>
+    <string name="scanner_mode_document">Page</string>
     <string name="scanner_mode_whiteboard">Whiteboard</string>
     <string name="scanner_mode_card">Card</string>
     <string name="scanner_mode_photo">Photo</string>
@@ -58,84 +48,154 @@
     <string name="scanner_cd_flash_on">Turn flash off</string>
     <string name="scanner_cd_flash_off">Turn flash on</string>
     <string name="scanner_cd_gallery">Import from gallery</string>
-    <string name="scanner_cd_review_pages">Review captured pages</string>
     <string name="scanner_import_failed">Couldn’t import that image</string>
-    <plurals name="scanner_review_pages">
-        <item quantity="one">Review %1$d page</item>
-        <item quantity="other">Review %1$d pages</item>
-    </plurals>
 
     <!-- Review -->
-    <string name="review_title">Review</string>
-    <string name="review_page_indicator">%1$d / %2$d</string>
     <string name="review_action_add_page">Add page</string>
     <string name="review_action_crop">Crop</string>
     <string name="review_action_rotate">Rotate</string>
-    <string name="review_delete_page_message">Remove this page from the scan?</string>
-    <string name="review_discard_title">Discard scan?</string>
-    <string name="review_discard_body">All captured pages will be thrown away.</string>
-    <string name="review_discard_confirm">Discard</string>
-    <string name="review_keep_editing">Keep editing</string>
-    <string name="review_save_dialog_title">Save document</string>
     <string name="review_default_name_prefix">Scan</string>
     <string name="review_document_name_hint">Document name</string>
-    <string name="review_saving">Saving…</string>
 
     <!-- Filters -->
     <string name="filter_original">Original</string>
-    <string name="filter_auto">Magic</string>
+    <string name="filter_auto">Clean</string>
     <string name="filter_grayscale">Grayscale</string>
     <string name="filter_bw">B&amp;W</string>
     <string name="filter_whiteboard">Whiteboard</string>
     <string name="filter_photo">Photo</string>
 
     <!-- Crop -->
-    <string name="crop_title">Adjust corners</string>
-    <string name="crop_detect">Auto-detect</string>
-    <string name="crop_full_page">Full page</string>
+    <string name="crop_title">Drag the corners to the page</string>
+    <string name="crop_detect">Find edges</string>
+    <string name="crop_full_page">Whole photo</string>
 
     <!-- Document -->
-    <string name="document_tab_pages">Pages</string>
-    <string name="document_tab_text">Text</string>
-    <string name="document_export">Export</string>
-    <string name="document_export_pdf">PDF document</string>
-    <string name="document_export_pdf_desc">Searchable — recognized text is embedded</string>
-    <string name="document_export_save_pdf">Save PDF to device</string>
-    <string name="document_export_images">Pages as images</string>
+    <string name="document_export">Send or save</string>
+    <string name="document_export_save_pdf">Save PDF to this phone</string>
+    <string name="document_export_images">Share as images</string>
     <string name="document_export_text">Copy all text</string>
     <string name="document_text_copied">Text copied</string>
-    <string name="document_text_pending">Reading text on your pages…</string>
-    <string name="document_text_failed">Text recognition failed.</string>
-    <string name="document_text_empty">No text was found on this page.</string>
-    <string name="document_text_rerun">Recognize again</string>
-    <string name="document_delete_message">Delete “%1$s”? Its pages and recognized text are removed permanently.</string>
-    <string name="document_edit_page">Edit page</string>
+    <string name="document_text_pending">Reading page %1$d of %2$d</string>
+    <string name="document_text_failed">Page %1$d could not be read</string>
+    <string name="document_text_empty">There is no text on this page</string>
+    <string name="document_text_rerun">Read text again</string>
     <string name="document_rename_title">Rename document</string>
-    <string name="document_not_found">This document no longer exists.</string>
-    <string name="document_export_failed">Export failed</string>
+    <string name="document_export_failed">The PDF could not be made. Try again.</string>
 
     <!-- Edit page -->
-    <string name="edit_page_title">Edit page</string>
+    <string name="edit_page_title">Edit page %1$d</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_theme">Theme</string>
-    <string name="settings_theme_system">Follow system</string>
+    <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_dynamic_color">Dynamic color</string>
-    <string name="settings_dynamic_color_desc">Use wallpaper-based colors (Android 12+)</string>
+    <string name="settings_dynamic_color">Use wallpaper colours</string>
+    <string name="settings_dynamic_color_desc">Buttons and backgrounds follow your wallpaper</string>
     <string name="settings_section_scanning">Scanning</string>
-    <string name="settings_auto_capture">Auto-capture</string>
-    <string name="settings_auto_capture_desc">Take the shot automatically once the document is steady</string>
-    <string name="settings_section_ocr">Text recognition</string>
-    <string name="settings_ocr_language">Script</string>
-    <string name="settings_ocr_latin">Latin</string>
+    <string name="settings_auto_capture">Capture automatically</string>
+    <string name="settings_auto_capture_desc">Takes the photo when the page is still</string>
+    <string name="settings_section_ocr">Text language</string>
+    <string name="settings_ocr_latin">Latin alphabet</string>
     <string name="settings_ocr_latin_desc">English, French, Spanish, German and more — on-device</string>
     <string name="settings_ocr_arabic">Arabic</string>
     <string name="settings_ocr_arabic_desc">العربية — bundled, works offline</string>
-    <string name="settings_section_about">About</string>
-    <string name="settings_about_version">Version %1$s</string>
-    <string name="settings_about_blurb">Scanni keeps every scan on your device. No accounts, no cloud.</string>
+    <string name="settings_about_blurb">Everything stays on this phone. No account, no cloud.</string>
+
+    <!-- Added in 2.0 -->
+    <string name="library_folder_empty_title">Nothing in %1$s yet</string>
+    <string name="library_folder_empty_body">Scan something, or move documents here.</string>
+    <string name="library_no_results_body">Check the spelling, or search one word at a time. Text is searchable only after Scanni has read the page.</string>
+    <string name="library_group_week">This week</string>
+    <string name="library_group_month">Earlier in %1$s</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_import">Import photos</string>
+    <string name="library_share_pdfs">Share PDFs</string>
+    <string name="library_load_failed">The library could not be opened</string>
+    <string name="folder_name_taken">You already have a folder called %1$s.</string>
+    <string name="action_undo">Undo</string>
+    <string name="undo_page_deleted">Page %1$d deleted</string>
+    <string name="scanner_auto">Auto</string>
+    <string name="scanner_manual">Manual</string>
+    <string name="scanner_hint_not_found">No edges found. Tap the button to scan anyway</string>
+    <string name="scanner_hint_ready">Ready</string>
+    <string name="scanner_hint_move_back">Move back a little</string>
+    <string name="scanner_hint_dark">Too dark to read</string>
+    <string name="scanner_light_on">Light on</string>
+    <string name="scanner_hint_photo">Tap the button</string>
+    <string name="scanner_hint_failed">That one did not save. Try again</string>
+    <string name="scanner_hint_busy">The camera is busy. Close other camera apps</string>
+    <string name="scanner_hint_retaking">Retaking page %1$d</string>
+    <string name="scanner_permission_settings">Open settings</string>
+    <string name="scanner_use_photo">Use a photo instead</string>
+    <string name="scan_leave_body">They have not been saved yet.</string>
+    <string name="scan_leave_keep">Keep the pages</string>
+    <string name="scan_leave_discard">Throw away</string>
+    <string name="review_discard_menu">Throw away this scan</string>
+    <string name="review_action_retake">Retake</string>
+    <string name="review_share_pdf">Share PDF</string>
+    <string name="review_saving_page">Saving page %1$d of %2$d</string>
+    <string name="review_save_failed">Not saved. Your pages are still here.</string>
+    <string name="review_storage_full">Not enough space on this phone.</string>
+    <string name="review_processing">Straightening the page</string>
+    <string name="crop_apply">Use this crop</string>
+    <string name="crop_none_found">No edges found. Drag the corners by hand.</string>
+    <string name="document_page_of">%1$d of %2$d</string>
+    <string name="document_text_title">Text on page %1$d</string>
+    <string name="document_text_failed_body">The page itself is safe. Try again, or retake it in better light.</string>
+    <string name="document_more_share">More ways to share</string>
+    <string name="document_export_save_pdf_desc">Choose a folder</string>
+    <string name="document_pdf_saved">PDF saved</string>
+    <string name="export_waiting_body">The PDF will be searchable when this finishes.</string>
+    <string name="export_without_text">Share now without text</string>
+    <string name="edit_page_subtitle">The original photo is kept</string>
+    <string name="edit_reset">Reset</string>
+    <string name="edit_save">Save changes</string>
+    <string name="edit_leave_title">Leave without saving changes?</string>
+    <string name="settings_start_camera">Start with the camera</string>
+    <string name="settings_start_camera_desc">Open straight to scanning, not the library</string>
+    <string name="scanner_hint_same_page">Next page</string>
+    <string name="review_check_crop">Check the crop on this page</string>
+    <string name="folder_empty_name">Give it a name</string>
+    <string name="library_move">Move</string>
+    <string name="crop_undo">Undo</string>
+    <string name="cd_corner">Corner %1$d</string>
+    <string name="cd_move_earlier">Move earlier</string>
+    <string name="cd_move_later">Move later</string>
+    <string name="document_text_button">Text</string>
+    <string name="document_edit">Edit</string>
+    <string name="document_copy_all">Copy all</string>
+    <string name="document_in_folder">in %1$s</string>
+    <string name="document_text_searchable">Text can be searched</string>
+    <string name="import_working">Opening photos</string>
+    <string name="settings_licences">Open-source licences</string>
+    <plurals name="library_page_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="library_result_count">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
+    <plurals name="scan_leave_title">
+        <item quantity="one">Throw away %1$d page?</item>
+        <item quantity="other">Throw away %1$d pages?</item>
+    </plurals>
+    <plurals name="review_filter_all">
+        <item quantity="one">Use for all %1$d pages</item>
+        <item quantity="other">Use for all %1$d pages</item>
+    </plurals>
+    <plurals name="undo_documents_deleted">
+        <item quantity="one">%1$d document deleted</item>
+        <item quantity="other">%1$d documents deleted</item>
+    </plurals>
+    <string name="edit_save_failed">Not saved. Try again.</string>
+    <string name="edit_keep_editing">Keep editing</string>
+    <string name="edit_leave">Leave</string>
+    <string name="action_open">Open</string>
+    <string name="folder_delete_title">Delete the folder “%1$s”?</string>
+    <string name="folder_delete_body">Its documents are kept and move to All.</string>
+    <string name="folder_keep">Keep the folder</string>
 </resources>

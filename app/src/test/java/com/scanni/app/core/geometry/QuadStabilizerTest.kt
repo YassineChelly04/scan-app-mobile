@@ -1,106 +1,134 @@
 package com.scanni.app.core.geometry
 
+import com.scanni.app.core.geometry.QuadStabilizer.State
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuadStabilizerTest {
 
-    private val config = QuadStabilizer.Config(
-        smoothing = 0.5f,
-        steadyMaxDelta = 0.01f,
-        steadyDurationMs = 1000,
-        lostGraceMs = 300,
-    )
+    private val page = Quad(Vec2(0.1f, 0.1f), Vec2(0.9f, 0.1f), Vec2(0.9f, 0.9f), Vec2(0.1f, 0.9f))
+    private val stabilizer = QuadStabilizer()
+    private var now = 0L
 
-    private val quad = Quad(
-        Vec2(0.1f, 0.1f),
-        Vec2(0.9f, 0.1f),
-        Vec2(0.9f, 0.9f),
-        Vec2(0.1f, 0.9f),
-    )
+    private fun Quad.moved(dx: Float, dy: Float = 0f) =
+        Quad(topLeft + Vec2(dx, dy), topRight + Vec2(dx, dy), bottomRight + Vec2(dx, dy), bottomLeft + Vec2(dx, dy))
 
-    @Test
-    fun `searching when nothing detected`() {
-        val stabilizer = QuadStabilizer(config)
-        assertEquals(QuadStabilizer.State.Searching, stabilizer.onFrame(null, 0))
-    }
-
-    @Test
-    fun `locks after the steady duration`() {
-        val stabilizer = QuadStabilizer(config)
-        var time = 0L
-        var state: QuadStabilizer.State = QuadStabilizer.State.Searching
-        while (time <= 1200) {
-            state = stabilizer.onFrame(quad, time)
-            time += 50
+    private fun hold(quad: Quad?, ms: Long, look: FloatArray? = null, allowLock: Boolean = true, step: Long = 33): State {
+        var state: State = State.Searching
+        val end = now + ms
+        while (now < end) {
+            state = stabilizer.onFrame(quad, now, allowLock, look)
+            now += step
         }
-        assertTrue("expected Locked, got $state", state is QuadStabilizer.State.Locked)
+        return state
     }
 
     @Test
-    fun `progress grows while steady`() {
-        val stabilizer = QuadStabilizer(config)
-        stabilizer.onFrame(quad, 0)
-        val state = stabilizer.onFrame(quad, 500)
-        assertTrue(state is QuadStabilizer.State.Tracking)
-        val progress = (state as QuadStabilizer.State.Tracking).steadyProgress
-        assertTrue("progress $progress should be ~0.5", progress in 0.4f..0.6f)
+    fun `nothing detected means searching`() {
+        assertEquals(State.Searching, stabilizer.onFrame(null, 0))
     }
 
     @Test
-    fun `movement resets the steady timer`() {
-        val stabilizer = QuadStabilizer(config)
-        stabilizer.onFrame(quad, 0)
-        stabilizer.onFrame(quad, 800)
-        // Jump the quad far away — steadiness restarts.
-        val moved = quad.lerp(Quad.FULL, 0.9f)
-        stabilizer.onFrame(moved, 850)
-        val state = stabilizer.onFrame(moved, 900)
-        assertTrue(state is QuadStabilizer.State.Tracking)
-        val progress = (state as QuadStabilizer.State.Tracking).steadyProgress
-        assertTrue("progress $progress should be small after movement", progress < 0.2f)
+    fun `still page fills up and then locks`() {
+        val half = hold(page, 330) as State.Tracking
+        assertTrue("progress ${half.steadyProgress}", half.steadyProgress in 0.35f..0.65f)
+        assertTrue(hold(page, 400) is State.Locked)
     }
 
     @Test
-    fun `short dropouts keep tracking`() {
-        val stabilizer = QuadStabilizer(config)
-        stabilizer.onFrame(quad, 0)
-        stabilizer.onFrame(quad, 100)
-        val during = stabilizer.onFrame(null, 250)
-        assertTrue("grace period should keep tracking", during !is QuadStabilizer.State.Searching)
-        val after = stabilizer.onFrame(null, 600)
-        assertEquals(QuadStabilizer.State.Searching, after)
-    }
-
-    @Test
-    fun `rearm unlocks and allows a second lock`() {
-        val stabilizer = QuadStabilizer(config)
-        var time = 0L
-        while (time <= 1100) {
-            stabilizer.onFrame(quad, time)
-            time += 50
+    fun `slow panning never locks at any frame rate`() {
+        for (step in listOf(16L, 33L, 100L)) {
+            val s = QuadStabilizer()
+            var t = 0L
+            while (t < 3000) {
+                val state = s.onFrame(page.moved(0.15f * t / 1000f - 0.1f), t)
+                assertFalse("locked while moving at ${step}ms", state is State.Locked)
+                t += step
+            }
         }
-        assertTrue(stabilizer.onFrame(quad, time) is QuadStabilizer.State.Locked)
+    }
 
-        stabilizer.rearm()
-        val tracking = stabilizer.onFrame(quad, time + 50)
-        assertTrue("after rearm should track again, got $tracking", tracking is QuadStabilizer.State.Tracking)
-
-        var t = time + 100
-        var state: QuadStabilizer.State = tracking
-        while (t <= time + 1400) {
-            state = stabilizer.onFrame(quad, t)
-            t += 50
+    @Test
+    fun `hand tremor still locks`() {
+        var state: State = State.Searching
+        for (i in 0 until 40) {
+            state = stabilizer.onFrame(page.moved(if (i % 2 == 0) 0.002f else -0.002f), i * 33L)
         }
-        assertTrue("expected second lock, got $state", state is QuadStabilizer.State.Locked)
+        assertTrue("got $state", state is State.Locked)
+    }
+
+    @Test
+    fun `one wild detection does not move the outline`() {
+        hold(page, 300)
+        val state = stabilizer.onFrame(Quad.FULL, now) as State.Tracking
+        assertTrue(state.quad.maxCornerDistance(page) < 0.01f)
+    }
+
+    @Test
+    fun `a repeated new position is followed`() {
+        hold(page, 300)
+        val other = page.moved(0f).lerp(Quad(Vec2(0.4f, 0.4f), Vec2(0.7f, 0.4f), Vec2(0.7f, 0.7f), Vec2(0.4f, 0.7f)), 1f)
+        val state = hold(other, 200) as State.Tracking
+        assertTrue(state.quad.maxCornerDistance(other) < 0.01f)
+    }
+
+    @Test
+    fun `short dropouts keep tracking and long ones do not`() {
+        hold(page, 300)
+        assertTrue(hold(null, 200) !is State.Searching)
+        assertEquals(State.Searching, hold(null, 400))
+    }
+
+    @Test
+    fun `unfit picture blocks the lock`() {
+        assertFalse(hold(page, 3000, allowLock = false) is State.Locked)
+    }
+
+    @Test
+    fun `the same page is captured only once`() {
+        val look = FloatArray(1024) { if (it % 7 == 0) 90f else 220f }
+        assertTrue(hold(page, 800, look) is State.Locked)
+        stabilizer.markCaptured(look)
+        // Ten seconds without moving, with the exposure drifting slightly.
+        val brighter = FloatArray(1024) { look[it] + 12f }
+        assertFalse(hold(page, 10_000, brighter) is State.Locked)
+    }
+
+    @Test
+    fun `turning to a new page rearms without moving the phone`() {
+        val first = FloatArray(1024) { if (it % 7 == 0) 90f else 220f }
+        val second = FloatArray(1024) { if (it % 5 == 0) 70f else 225f }
+        hold(page, 800, first)
+        stabilizer.markCaptured(first)
+        assertTrue(hold(page, 1200, second) is State.Locked)
+    }
+
+    @Test
+    fun `losing sight of a captured page does not take it twice`() {
+        val first = FloatArray(1024) { if (it % 7 == 0) 90f else 220f }
+        val second = FloatArray(1024) { if (it % 5 == 0) 70f else 225f }
+        hold(page, 800, first)
+        stabilizer.markCaptured(first)
+        assertEquals(State.Searching, hold(null, 1000))
+        assertFalse(hold(page, 2000, first) is State.Locked)
+        assertEquals(State.Searching, hold(null, 1000))
+        assertTrue(hold(page, 1200, second) is State.Locked)
+    }
+
+    @Test
+    fun `without a picture to compare, taking the page away rearms`() {
+        hold(page, 800)
+        stabilizer.markCaptured(null)
+        hold(null, 1000)
+        assertTrue(hold(page, 800) is State.Locked)
     }
 
     @Test
     fun `reset clears everything`() {
-        val stabilizer = QuadStabilizer(config)
-        stabilizer.onFrame(quad, 0)
+        hold(page, 300)
         stabilizer.reset()
-        assertEquals(QuadStabilizer.State.Searching, stabilizer.onFrame(null, 10))
+        assertEquals(State.Searching, stabilizer.onFrame(null, now))
     }
 }

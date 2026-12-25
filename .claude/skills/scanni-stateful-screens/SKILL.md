@@ -12,28 +12,27 @@ state a user can hit renders something intentional.
 
 For each screen/async surface, answer all five:
 
-1. **Empty** — first-run or zero results. Use `EmptyState(icon, title, body)`
-   with guidance copy ("Point your camera at a document…"), never a blank pane.
-2. **Loading (indeterminate)** — only when < ~1s and unavoidable:
-   `CircularProgressIndicator` centered over the space the content will fill.
-3. **Progress (determinate / long work)** — OCR, saving, exporting: show what is
-   happening in words ("Reading text on your pages…") + `LinearProgressIndicator`.
-   Disable the triggering button and change its label (Save → Saving…).
+1. **Empty** — first-run or zero results. Short title, what to do, and the button
+   that does it, low on the screen near that button. Never a blank pane.
+2. **Loading** — show nothing for 150 ms, then plain blocks in the shape of the
+   content. No shimmer, no centred spinner.
+3. **Progress (long work)** — OCR, saving, exporting: say what is happening in the
+   control that started it ("Saving page 2 of 3") with a `ProgressLine`.
 4. **Error** — message + a `Retry` affordance inline (not only a toast). Toasts
    are acceptable only for fire-and-forget failures (share/import).
 5. **Success/Content** — and its degraded variants (page with no recognized
-   text says so; missing thumbnail shows `surfaceVariant` placeholder).
+   text says so; missing thumbnail shows a `surfaceContainerHigh` block).
 
 ## Patterns used in this codebase
 
-- Image slots always render a `surfaceVariant` placeholder (`PageImage(null)`)
+- Image slots always render a `surfaceContainerHigh` placeholder (`PageImage(null)`)
   — never white gaps while files load.
-- Long renders keep the **previous** image visible with a spinner on top
+- Long renders keep the **previous** image visible with a `ProgressLine` along its bottom edge
   (Review previews) — avoid flashing to blank between filter changes.
 - Async results arrive via `StateFlow` UI state + one-shot `SharedFlow` events;
   never block composition.
 - Optimistic where safe: filter selection updates the chip instantly while the
-  preview re-renders behind a spinner.
+  preview re-renders.
 
 ## Copy rules for states
 

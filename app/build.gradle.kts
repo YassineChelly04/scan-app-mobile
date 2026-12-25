@@ -14,8 +14,8 @@ android {
         applicationId = "com.scanni.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 8
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -68,6 +68,14 @@ android {
         noCompress += "traineddata"
     }
 
+    testOptions {
+        unitTests.all { it.maxParallelForks = 3 }
+        unitTests {
+            // Robolectric needs the merged manifest/resources for repository tests.
+            isIncludeAndroidResources = true
+        }
+    }
+
     // Per-ABI APK splits so each phone downloads only its own native libraries
     // (OpenCV + Tesseract bundle a .so set for every ABI — the bulk of the size).
     // A universal APK is still built as a fallback for unknown architectures.
@@ -79,6 +87,12 @@ android {
             isUniversalApk = true
         }
     }
+}
+
+// Export the Room schema so future versions ship real migrations instead of a
+// destructive recreate; KSP writes JSON snapshots under app/schemas/.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -119,7 +133,11 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    // Desktop natives for the same org.opencv API: lets the detector run in JVM tests.
+    testImplementation(libs.opencv.desktop)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

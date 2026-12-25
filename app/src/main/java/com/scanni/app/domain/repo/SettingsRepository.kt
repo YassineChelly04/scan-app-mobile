@@ -16,5 +16,7 @@ interface SettingsRepository {
 
     suspend fun setAutoCapture(enabled: Boolean)
 
+    suspend fun setStartWithCamera(enabled: Boolean)
+
     suspend fun setOcrScript(script: OcrScript)
 }

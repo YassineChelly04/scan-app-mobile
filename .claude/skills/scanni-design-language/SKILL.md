@@ -1,52 +1,47 @@
 ---
 name: scanni-design-language
-description: Scanni's visual design system — Material 3 token discipline, spacing grid, shape and typography scale. Use whenever creating or modifying any Compose UI in this repo so screens stay coherent, branded and modern.
+description: Scanni's visual design system — print and stationery look, colour roles, type, shape and layout rules. Use whenever creating or modifying any Compose UI in this repo so screens stay coherent and recognisably Scanni.
 ---
 
-# Scanni Design Language
+# Scanni design language
 
-Scanni looks like one product, not a collection of screens. Every visual decision
-flows from Material 3 tokens — never hardcoded colors or ad-hoc sizes.
+Print and stationery: a green cutting mat, coloured card folders, white sheets,
+one magenta marker. Full spec, contrast values and mockups: `docs/design/`.
 
-## Color
+## Colour
 
-- **Always** use `MaterialTheme.colorScheme.*` roles. Never `Color(0xFF...)` in a
-  screen — brand colors live only in `ui/theme/Theme.kt`.
-- Role usage: `primary` = brand actions (FAB, save, selected states);
-  `tertiary` = the scan accent (steadiness ring, locked quad, success);
-  `surfaceVariant` = card/thumbnail backgrounds; `onSurfaceVariant` = captions.
-- The **camera and crop screens are the exception**: they sit on true black
-  (`Color.Black`) with white chrome at 40–55% alpha scrims, because camera UIs
-  must be legible over arbitrary live content.
-- Dynamic color (Android 12+) is a user setting — code must look right with ANY
-  seed color. Never assume primary is blue.
+- Use `MaterialTheme.colorScheme` roles. Fixed colours live in `ScanniColors`,
+  never in a screen.
+- `primary` (green): the main action and selection.
+- `tertiary` and `ScanniColors.found` (magenta): "Scanni found this", meaning the
+  page outline, search matches, check the crop. Never a button or a selection.
+- Folder colours identify a folder and always appear with its name.
+- Camera and crop screens use `CameraTheme`, dark in both themes.
+- Wallpaper colours are optional and never change magenta, red or folders.
 
-## Spacing — the 4dp grid
+## Type
 
-- All padding/sizes are multiples of 4dp. Screen gutters: **16dp** (dense lists)
-  or **20–24dp** (content pages). Related elements: 8dp. Sections: 16–24dp.
-- Lists/grids: 12dp between cards, `contentPadding` bottom ≥ 96dp when a FAB
-  floats above the content.
+- Kufam Bold for titles, section headings, status and counters. Readex Pro for
+  everything else, including names people typed.
+- Use `MaterialTheme.typography`. No letter spacing: it breaks joined Arabic.
+- No all-caps labels, no text smaller than 12 sp.
 
-## Shape
+## Shape and layout
 
-- Use `MaterialTheme.shapes`: `small` (10dp) thumbnails & chips, `medium` (16dp)
-  cards & page previews, `extraLarge`/`CircleShape` for pills, search fields,
-  camera controls.
-- Full-bleed images get clipped (`Modifier.clip(...)`) — never square-cornered
-  raw images inside padded layouts.
+- 4 dp corners on controls, 8 dp on sheets and dialogs, square paper. No pills.
+- Scans keep their own proportions. Never crop one into a card.
+- No cards around rows, no shadows in the page. Separate with space, then a line.
+- Main actions sit at the bottom in `BottomBar`, one `MainButton` per screen.
+- Icons are `Icons.Sharp`, with a word unless everyone knows the symbol.
 
-## Typography
+## Shared parts (`ui/common`)
 
-- One style per role: screen titles `headlineMedium`/`titleLarge`, card titles
-  `titleSmall`, metadata `bodySmall` + `onSurfaceVariant`, chip/labels
-  `labelLarge`/`labelSmall`. Never set raw `fontSize` in screens.
-- Single-line text that can overflow always gets `maxLines = 1` +
-  `overflow = TextOverflow.Ellipsis`.
+`MainButton`, `QuietButton`, `TextAction`, `IconAction`, `ToolAction`,
+`BottomBar`, `UndoBar`, `KeepOrLoseDialog`, `NameDialog`, `Sheet`, `SheetRow`,
+`FilterStrip`, `PageImage`, `MoveSheet`. Extend these before adding another.
 
-## Hierarchy rules
+## Behaviour
 
-- One primary action per screen (FAB or filled Button). Everything else is
-  tonal, text or icon level.
-- Content first: chrome (bars, sheets) uses `surface`; only selection/branding
-  moments use containers (`primaryContainer`, `secondaryContainer`).
+- Deleting acts at once and offers Undo. Ask first only when work would be lost
+  for good, with the safe choice first and filled.
+- Buttons say what happens ("Share PDF"). Errors say what happened, then what to do.

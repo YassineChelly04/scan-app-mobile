@@ -1,5 +1,7 @@
 package com.scanni.app.core.geometry
 
+import kotlin.math.sqrt
+
 /**
  * Interaction rules for the manual crop editor. All operations preserve the
  * invariants of a usable crop: corners inside the image, convex shape, and no
@@ -13,7 +15,6 @@ object CropGeometry {
     const val HANDLE_NONE = -1
 
     fun isCornerHandle(handle: Int) = handle in 0..3
-    fun isEdgeHandle(handle: Int) = handle in 4..7
 
     /**
      * Finds the handle nearest [touch], or [HANDLE_NONE] when nothing is within
@@ -38,13 +39,6 @@ object CropGeometry {
             }
         }
         return best
-    }
-
-    /** Applies a drag of the given handle to [target] / by [delta], rejecting invalid shapes. */
-    fun drag(quad: Quad, handle: Int, target: Vec2, delta: Vec2): Quad = when {
-        isCornerHandle(handle) -> dragCorner(quad, handle, target)
-        isEdgeHandle(handle) -> dragEdge(quad, handle - 4, delta)
-        else -> quad
     }
 
     /**
@@ -81,6 +75,21 @@ object CropGeometry {
             .withCorner(ia, a + d)
             .withCorner(ib, b + d)
         return if (candidate.isUsable()) candidate else quad
+    }
+
+    /**
+     * The part of [delta] that points across [edge], so an edge handle moves its
+     * edge in or out and never sideways. [aspect] is image width / height.
+     */
+    fun acrossEdge(quad: Quad, edge: Int, delta: Vec2, aspect: Float): Vec2 {
+        val a = quad.corners[edge]
+        val b = quad.corners[(edge + 1) % 4]
+        val nx = -(b.y - a.y)
+        val ny = (b.x - a.x) * aspect
+        val length = sqrt(nx * nx + ny * ny)
+        if (length < 1e-6f) return Vec2(0f, 0f)
+        val along = (delta.x * aspect * nx + delta.y * ny) / (length * length)
+        return Vec2(along * nx / aspect, along * ny)
     }
 
     private fun clampComponent(delta: Float, v1: Float, v2: Float): Float {

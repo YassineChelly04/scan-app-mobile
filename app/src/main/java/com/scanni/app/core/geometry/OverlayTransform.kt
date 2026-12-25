@@ -27,19 +27,10 @@ data class OverlayTransform(
     val offsetX: Float = (viewWidth - imageWidth * scale) / 2f
     val offsetY: Float = (viewHeight - imageHeight * scale) / 2f
 
-    val isValid: Boolean =
-        imageWidth > 0 && imageHeight > 0 && viewWidth > 0 && viewHeight > 0
-
     /** Normalized image point -> view pixels. */
     fun imageToView(point: Vec2): Vec2 = Vec2(
         point.x * imageWidth * scale + offsetX,
         point.y * imageHeight * scale + offsetY,
-    )
-
-    /** View pixels -> normalized image point (not clamped). */
-    fun viewToImage(point: Vec2): Vec2 = Vec2(
-        (point.x - offsetX) / (imageWidth * scale),
-        (point.y - offsetY) / (imageHeight * scale),
     )
 
     fun imageToView(quad: Quad): Quad = Quad(

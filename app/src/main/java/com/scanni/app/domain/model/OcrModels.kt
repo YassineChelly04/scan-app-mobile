@@ -17,11 +17,7 @@ data class OcrWord(
 data class OcrResult(
     val text: String,
     val words: List<OcrWord>,
-) {
-    companion object {
-        val EMPTY = OcrResult("", emptyList())
-    }
-}
+)
 
 object OcrWords {
     private val json = Json { ignoreUnknownKeys = true }
