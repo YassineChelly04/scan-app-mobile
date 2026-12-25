@@ -88,6 +88,7 @@ import com.scanni.app.ui.common.QuietButton
 import com.scanni.app.ui.common.TextAction
 import com.scanni.app.ui.common.ToolAction
 import com.scanni.app.ui.common.UndoBar
+import com.scanni.app.ui.common.appLocale
 import com.scanni.app.ui.common.graphViewModel
 import com.scanni.app.ui.theme.LocalDarkTheme
 import com.scanni.app.ui.theme.Motion
@@ -130,7 +131,8 @@ fun ReviewScreen(
         )
     } else {
         val prefix = stringResource(R.string.review_default_name_prefix)
-        val suggested = rememberSaveable { graph.documentNamer.defaultName(prefix) }
+        val locale = appLocale()
+        val suggested = rememberSaveable { graph.documentNamer.defaultName(prefix, locale) }
         ReviewContent(state, viewModel, pager, suggested, onCamera, onDiscarded)
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -15,11 +16,23 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * The language the app's text is shown in, which is not the phone's language when
+ * Scanni has no translation for it. Dates must match the words around them.
+ */
+@Composable
+fun appLocale(): Locale {
+    val shown = Locale.forLanguageTag(stringResource(R.string.language_tag))
+    val phone = LocalConfiguration.current.locales[0]
+    return if (phone.language == shown.language) phone else shown
+}
 
 /** "14 Dec, 2 pages", with the year only when it is not this one. */
 @Composable
 fun documentDetail(document: Document): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = appLocale()
     val date = remember(document.createdAt, locale) {
         val day = Instant.ofEpochMilli(document.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
         val skeleton = if (day.year == LocalDate.now().year) "dMMM" else "dMMMyyyy"

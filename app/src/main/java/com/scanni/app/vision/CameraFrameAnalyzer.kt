@@ -41,6 +41,7 @@ class CameraFrameAnalyzer(
     private val onReading: (FrameReading) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
+    private var lastReadAt = Long.MIN_VALUE / 2
     private val small = Mat()
     private val oriented = Mat()
     private val rgb = Mat()
@@ -53,6 +54,11 @@ class CameraFrameAnalyzer(
     override fun analyze(image: ImageProxy) {
         try {
             if (!VisionRuntime.isAvailable) return
+            // A steady pace instead of every frame: the outline is smoothed anyway,
+            // and the phone stays cool through a long scan.
+            val now = image.imageInfo.timestamp / 1_000_000
+            if (now - lastReadAt in 0 until if (isTracking()) TRACKING_GAP_MS else SEARCHING_GAP_MS) return
+            lastReadAt = now
             onReading(read(image))
         } catch (t: Throwable) {
             Log.w(TAG, "frame analysis failed", t)
@@ -137,6 +143,8 @@ class CameraFrameAnalyzer(
 
     private companion object {
         const val TAG = "CameraFrameAnalyzer"
+        const val TRACKING_GAP_MS = 60L
+        const val SEARCHING_GAP_MS = 120L
         const val WORK_SIZE = 720.0
         const val FLAT_SIZE = 256.0
     }

@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -63,6 +62,7 @@ import com.scanni.app.domain.model.Folder
 import com.scanni.app.domain.model.SearchHit
 import com.scanni.app.ui.common.PageImage
 import com.scanni.app.ui.common.QuietButton
+import com.scanni.app.ui.common.appLocale
 import com.scanni.app.ui.common.documentDetail
 import com.scanni.app.ui.common.markMatches
 import com.scanni.app.ui.theme.ScanniColors
@@ -127,7 +127,7 @@ private fun Grid(groups: List<DateGroup>, selection: Set<String>, onOpen: (Strin
 @Composable
 private fun groupTitle(group: DateGroup): String {
     val month = group.month ?: return stringResource(R.string.library_group_week)
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = appLocale()
     if (group.isCurrentMonth) {
         return stringResource(R.string.library_group_month, DateTimeFormatter.ofPattern("LLLL", locale).format(month))
     }

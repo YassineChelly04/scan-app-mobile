@@ -2,6 +2,7 @@ package com.scanni.app.vision
 
 import android.util.Log
 import org.opencv.android.OpenCVLoader
+import org.opencv.core.Core
 
 /**
  * Loads the bundled OpenCV native library once. Every OpenCV call site checks
@@ -24,8 +25,11 @@ object VisionRuntime {
         isAvailable = runCatching { OpenCVLoader.initLocal() }
             .onFailure { Log.e(TAG, "OpenCV failed to load", it) }
             .getOrDefault(false)
+        // More threads mostly spin while waiting for each other on phone processors.
+        if (isAvailable) Core.setNumThreads(THREADS)
         Log.i(TAG, "OpenCV available: $isAvailable")
     }
 
     private const val TAG = "VisionRuntime"
+    private const val THREADS = 2
 }

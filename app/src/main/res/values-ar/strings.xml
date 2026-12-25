@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Language of this file, used to format dates. -->
+    <string name="language_tag">ar</string>
     <string name="app_name">سكاني</string>
 
     <!-- Common -->
